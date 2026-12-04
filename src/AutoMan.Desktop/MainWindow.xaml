@@ -5,282 +5,406 @@
                  xmlns:views="clr-namespace:AutoMan.Desktop.Views"
                  xmlns:local="clr-namespace:AutoMan.Desktop"
                  Title="AutoMan · 并发任务工作台"
-                 Width="1200" Height="820" MinWidth="1000" MinHeight="700"
+                 Width="1240" Height="840" MinWidth="1000" MinHeight="700"
                  WindowStartupLocation="CenterScreen"
                  Background="{StaticResource PageBrush}" Foreground="{StaticResource InkBrush}"
-                 FontFamily="Microsoft YaHei UI" FontSize="13"
+                 FontFamily="{StaticResource BodyFont}" FontSize="13"
+                 UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
                  ExtendsContentIntoTitleBar="True" WindowCornerPreference="Round"
                  Closing="Window_Closing" Loaded="Window_Loaded">
     <ui:FluentWindow.Resources>
-        <Style x:Key="PanelCard" TargetType="ui:Card" BasedOn="{StaticResource {x:Type ui:Card}}">
-            <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource StrokeBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="20" />
-            <Setter Property="VerticalAlignment" Value="Stretch" />
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="VerticalContentAlignment" Value="Stretch" />
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Style x:Key="NavigationFocus" TargetType="Control">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate>
+                        <Border Margin="5,8" BorderBrush="{StaticResource AccentBrush}" BorderThickness="1" CornerRadius="3" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
-        <Style x:Key="FieldLabel" TargetType="TextBlock">
+        <Style x:Key="NavTab" TargetType="Button">
+            <Setter Property="FontFamily" Value="{StaticResource BodyFont}" />
             <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="Margin" Value="0,0,0,6" />
-        </Style>
-        <Style x:Key="FieldInput" TargetType="ui:TextBox" BasedOn="{StaticResource {x:Type ui:TextBox}}">
-            <Setter Property="MinHeight" Value="36" />
-            <Setter Property="Padding" Value="10,7" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="ClearButtonEnabled" Value="False" />
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
-        </Style>
-        <Style x:Key="MetricValue" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="28" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Margin" Value="0,6,0,0" />
-            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-        </Style>
-        <Style x:Key="QuietButton" TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
-            <Setter Property="Appearance" Value="Secondary" />
-            <Setter Property="Padding" Value="10,6" />
-            <Setter Property="FontSize" Value="12" />
-        </Style>
-        <!-- Preserve the WPF-UI control template, including keyboard and pointer behavior. -->
-        <Style x:Key="NavigationButton" TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
-            <Setter Property="Appearance" Value="Transparent" />
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="Height" Value="64" />
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Padding" Value="14,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource NavigationFocus}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Tab" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
+                                BorderThickness="0,0,0,2" BorderBrush="{TemplateBinding BorderBrush}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Tab" Property="Background" Value="{StaticResource SubtleBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Tab" Property="Background" Value="{StaticResource AccentTintBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="HomeTab" TargetType="Button" BasedOn="{StaticResource NavTab}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsHomePage}" Value="True">
+                    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                    <Setter Property="FontWeight" Value="Normal" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="SettingsTab" TargetType="Button" BasedOn="{StaticResource NavTab}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsSettingsPage}" Value="True">
+                    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                    <Setter Property="FontWeight" Value="Normal" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="CardTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="SummaryLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
             <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#F1F0FD" /><Setter Property="Foreground" Value="{StaticResource AccentBrush}" /></Trigger>
-                <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="Background" Value="#F1F0FD" /><Setter Property="Foreground" Value="{StaticResource AccentBrush}" /></Trigger>
-            </Style.Triggers>
         </Style>
-        <Style x:Key="HomeNavigationButton" TargetType="ui:Button" BasedOn="{StaticResource NavigationButton}">
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding IsHomePage}" Value="True"><Setter Property="Background" Value="#EAE7FC" /><Setter Property="Foreground" Value="{StaticResource AccentBrush}" /><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
-            </Style.Triggers>
-        </Style>
-        <Style x:Key="SettingsNavigationButton" TargetType="ui:Button" BasedOn="{StaticResource NavigationButton}">
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding IsSettingsPage}" Value="True"><Setter Property="Background" Value="#EAE7FC" /><Setter Property="Foreground" Value="{StaticResource AccentBrush}" /><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger>
-            </Style.Triggers>
+        <Style x:Key="SummaryNumber" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource NumberFont}" />
+            <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+            <Setter Property="FontSize" Value="30" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
         <Style x:Key="HomeOnly" TargetType="FrameworkElement">
             <Setter Property="Visibility" Value="Collapsed" />
-            <Style.Triggers><DataTrigger Binding="{Binding IsHomePage}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsHomePage}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+            </Style.Triggers>
         </Style>
         <Style x:Key="SettingsOnly" TargetType="FrameworkElement">
             <Setter Property="Visibility" Value="Collapsed" />
-            <Style.Triggers><DataTrigger Binding="{Binding IsSettingsPage}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsSettingsPage}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="RuntimeBadge" TargetType="Border">
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource MutedBrush}" />
+            <Setter Property="CornerRadius" Value="2" />
+            <Setter Property="Padding" Value="3,1" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Status}" Value="运行中">
+                    <Setter Property="TextElement.Foreground" Value="{DynamicResource SuccessBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="正在停止">
+                    <Setter Property="TextElement.Foreground" Value="{DynamicResource WarningBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="运行异常">
+                    <Setter Property="TextElement.Foreground" Value="{DynamicResource ErrorBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="LogLevelBadge" TargetType="Border">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="TextElement.Foreground" Value="{StaticResource MutedBrush}" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="5,2" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Level}" Value="ERROR">
+                    <Setter Property="Background" Value="{StaticResource ErrorTintBrush}" />
+                    <Setter Property="TextElement.Foreground" Value="{StaticResource ErrorBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Level}" Value="WARN">
+                    <Setter Property="Background" Value="{StaticResource WarningTintBrush}" />
+                    <Setter Property="TextElement.Foreground" Value="{StaticResource WarningBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
     </ui:FluentWindow.Resources>
-    <Grid>
-        <Grid.RowDefinitions><RowDefinition Height="36" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-        <Grid.ColumnDefinitions><ColumnDefinition Width="124" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-        <!-- The entire icon + label area is one command button. Navigation never changes runner state. -->
-        <Border Grid.RowSpan="2" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,0,1,0">
-            <Grid Margin="0,24,0,20">
-                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                <StackPanel Margin="8,0">
-                    <Border Width="38" Height="38" CornerRadius="12" Background="{StaticResource AccentBrush}" HorizontalAlignment="Center" Margin="0,0,0,26">
-                        <TextBlock Text="A" Foreground="White" FontSize="23" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+
+    <Grid Background="{StaticResource PageBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="54" /><RowDefinition Height="*" /><RowDefinition Height="30" />
+        </Grid.RowDefinitions>
+        <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,0,0,1">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="24,0,32,0">
+                    <Border Width="25" Height="25" CornerRadius="5" Background="{StaticResource AccentBrush}">
+                        <TextBlock Text="A" FontFamily="{StaticResource NumberFont}" FontSize="17" FontWeight="Normal"
+                                   Foreground="White" VerticalAlignment="Center" HorizontalAlignment="Center" />
                     </Border>
-                    <ui:Button AutomationProperties.AutomationId="HomeNavButton" AutomationProperties.Name="主页" Command="{Binding ShowHomeCommand}" ToolTip="主页 · 实时配置与监控" Style="{StaticResource HomeNavigationButton}" Margin="0,0,0,8">
-                        <Border Background="{Binding Background, RelativeSource={RelativeSource AncestorType=ui:Button}}" CornerRadius="8" Padding="0,10">
-                            <Grid>
-                                <Border Width="3" HorizontalAlignment="Left" Background="{StaticResource AccentBrush}" CornerRadius="2">
-                                    <Border.Style><Style TargetType="Border"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding IsHomePage}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Border.Style>
-                                </Border>
-                                <StackPanel HorizontalAlignment="Center">
-                                    <ui:SymbolIcon Symbol="Grid24" FontSize="20" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ui:Button}}" />
-                                    <TextBlock Text="主页" FontSize="12" Margin="0,4,0,0" HorizontalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ui:Button}}" />
-                                </StackPanel>
-                            </Grid>
-                        </Border>
-                    </ui:Button>
-                    <ui:Button AutomationProperties.AutomationId="SettingsNavButton" AutomationProperties.Name="设置" Command="{Binding ShowSettingsCommand}" ToolTip="设置 · 接口与调度参数" Style="{StaticResource SettingsNavigationButton}">
-                        <Border Background="{Binding Background, RelativeSource={RelativeSource AncestorType=ui:Button}}" CornerRadius="8" Padding="0,10">
-                            <Grid>
-                                <Border Width="3" HorizontalAlignment="Left" Background="{StaticResource AccentBrush}" CornerRadius="2">
-                                    <Border.Style><Style TargetType="Border"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding IsSettingsPage}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Border.Style>
-                                </Border>
-                                <StackPanel HorizontalAlignment="Center">
-                                    <ui:SymbolIcon Symbol="Settings24" FontSize="20" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ui:Button}}" />
-                                    <TextBlock Text="设置" FontSize="12" Margin="0,4,0,0" HorizontalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ui:Button}}" />
-                                </StackPanel>
-                            </Grid>
-                        </Border>
-                    </ui:Button>
+                    <TextBlock Text="AutoMan" FontFamily="{StaticResource NumberFont}" FontSize="19" FontWeight="Normal" Margin="8,0,0,1" />
                 </StackPanel>
-                <StackPanel Grid.Row="2" HorizontalAlignment="Center">
-                    <TextBlock Text="AM" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center" />
-                    <TextBlock Text=".NET 10" FontSize="9" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0" />
-                </StackPanel>
-            </Grid>
+                <Border DockPanel.Dock="Left" Background="Transparent" WindowChrome.IsHitTestVisibleInChrome="True">
+                    <StackPanel Orientation="Horizontal">
+                        <Button Style="{StaticResource HomeTab}" AutomationProperties.AutomationId="HomeNavButton" AutomationProperties.Name="工作台" Command="{Binding ShowHomeCommand}">
+                            <TextBlock Text="工作台" />
+                        </Button>
+                        <Button Style="{StaticResource SettingsTab}" AutomationProperties.AutomationId="SettingsNavButton" AutomationProperties.Name="设置" Command="{Binding ShowSettingsCommand}">
+                            <TextBlock Text="设置" />
+                        </Button>
+                    </StackPanel>
+                </Border>
+                <ui:TitleBar Background="Transparent" ShowMinimize="True" ShowMaximize="True" ShowClose="True" ForceShutdown="False" />
+            </DockPanel>
         </Border>
-        <ui:TitleBar Grid.Column="1" Title="AutoMan" Height="36" ShowMinimize="True" ShowMaximize="True" ShowClose="True" ForceShutdown="False" />
-        <Grid Grid.Column="1" Grid.Row="1" Margin="26,8,26,16">
-            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="16" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-            <Grid>
-                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="{Binding NavigationLabel}" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
-                    <TextBlock AutomationProperties.AutomationId="NavigationTitle" Text="{Binding PageTitle}" FontSize="26" FontWeight="SemiBold" Margin="0,5,0,4" />
-                    <TextBlock Text="{Binding PageDescription}" FontSize="12" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" />
-                </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-                    <Border Background="#EEEDFD" CornerRadius="14" Padding="10,6" Margin="0,0,16,0" VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal"><Ellipse Width="6" Height="6" Fill="{StaticResource AccentBrush}" Margin="0,0,7,0" /><TextBlock Text="{Binding Status}" Foreground="{StaticResource AccentBrush}" FontSize="12" MaxWidth="112" TextTrimming="CharacterEllipsis" /></StackPanel>
-                    </Border>
-                    <ui:Button x:Name="StartButton" AutomationProperties.AutomationId="StartButton" Appearance="Primary" Command="{Binding StartCommand}" IsEnabled="{Binding CanEdit}" Padding="17,10" MinWidth="96" Margin="0,0,8,0">
-                        <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="Play24" FontSize="16" Margin="0,0,7,0" /><TextBlock Text="开始" /></StackPanel>
-                    </ui:Button>
-                    <ui:Button x:Name="StopButton" AutomationProperties.AutomationId="StopButton" Appearance="Secondary" Command="{Binding StopCommand}" IsEnabled="{Binding CanStop}" Padding="15,10" MinWidth="90">
-                        <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="Stop24" FontSize="16" Margin="0,0,7,0" /><TextBlock Text="停止" /></StackPanel>
-                    </ui:Button>
-                </StackPanel>
-            </Grid>
-            <!-- Both mutually exclusive hosts retain MainViewModel and share one finite star row.
-                 Only the SettingsView child changes DataContext, never the visibility host. -->
-            <local:NavigationPageHost Grid.Row="2" AutomationProperties.AutomationId="HomePageRoot" AutomationProperties.Name="主页内容" Style="{StaticResource HomeOnly}">
-                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="12" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                <Grid>
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="12" /><ColumnDefinition Width="*" /><ColumnDefinition Width="12" /><ColumnDefinition Width="*" /><ColumnDefinition Width="12" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                    <ui:Card Style="{StaticResource PanelCard}" Padding="18,12">
-                        <StackPanel><TextBlock Text="已获取任务" Style="{StaticResource FieldLabel}" Margin="0" /><TextBlock AutomationProperties.AutomationId="FetchedMetric" Text="{Binding Fetched}" Style="{StaticResource MetricValue}" /></StackPanel>
-                    </ui:Card>
-                    <ui:Card Grid.Column="2" Style="{StaticResource PanelCard}" Padding="18,12">
-                        <StackPanel>
-                            <DockPanel LastChildFill="False"><TextBlock Text="任务成功" Style="{StaticResource FieldLabel}" Margin="0" /><TextBlock DockPanel.Dock="Right" Text="{Binding SuccessRate}" FontSize="11" Foreground="#278472" /></DockPanel>
-                            <TextBlock AutomationProperties.AutomationId="SucceededMetric" Text="{Binding Succeeded}" Style="{StaticResource MetricValue}" Foreground="#278472" />
-                            <TextBlock AutomationProperties.AutomationId="UvSucceededMetric" Text="{Binding UvSucceeded, StringFormat=UV 成功 {0}}" FontSize="10" Foreground="{StaticResource MutedBrush}" Margin="0,3,0,0" />
+        <Border Grid.Row="2" Padding="24,0" Background="{StaticResource PageBrush}">
+            <DockPanel TextElement.Foreground="{StaticResource MutedBrush}" TextElement.FontSize="12" VerticalAlignment="Center">
+                <TextBlock DockPanel.Dock="Right" Text="{Binding ResourceSummary}" />
+                <TextBlock DockPanel.Dock="Left" Text="{Binding ModeSummary}" FontWeight="Normal" Margin="0,0,14,0" />
+                <TextBlock Text="{Binding SchedulingSummary}" />
+            </DockPanel>
+        </Border>
+
+        <Grid Grid.Row="1" Margin="24,15,24,6">
+            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="16" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0,0,0">
+                    <Border Style="{StaticResource RuntimeBadge}" VerticalAlignment="Center" Margin="0,0,18,0">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="7" Height="7" Margin="0,0,6,0" VerticalAlignment="Center"
+                                     Fill="{Binding Path=(TextElement.Foreground), RelativeSource={RelativeSource AncestorType=Border}}" />
+                            <TextBlock Text="{Binding Status}" FontWeight="Normal" />
                         </StackPanel>
-                    </ui:Card>
-                    <ui:Card Grid.Column="4" Style="{StaticResource PanelCard}" Padding="18,12">
-                        <StackPanel><TextBlock Text="任务失败" Style="{StaticResource FieldLabel}" Margin="0" /><TextBlock AutomationProperties.AutomationId="FailedMetric" Text="{Binding Failed}" Style="{StaticResource MetricValue}" Foreground="#CB686B" /><TextBlock AutomationProperties.AutomationId="UvFailedMetric" Text="{Binding UvFailed, StringFormat=UV 失败 {0}}" FontSize="10" Foreground="{StaticResource MutedBrush}" Margin="0,3,0,0" /></StackPanel>
-                    </ui:Card>
-                    <ui:Card Grid.Column="6" Style="{StaticResource PanelCard}" Padding="18,12">
-                        <StackPanel><TextBlock Text="实时吞吐" Style="{StaticResource FieldLabel}" Margin="0" /><TextBlock Text="{Binding Throughput}" Style="{StaticResource MetricValue}" Foreground="{StaticResource AccentBrush}" /></StackPanel>
-                    </ui:Card>
+                    </Border>
+                    <ui:Button x:Name="StartButton" AutomationProperties.AutomationId="StartButton" AutomationProperties.Name="开始"
+                               Style="{StaticResource PrimaryCommandButton}" Command="{Binding StartCommand}" IsEnabled="{Binding CanEdit}" Padding="15,8" Margin="0,0,8,0">
+                        <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="Play24" FontSize="14" Margin="0,0,6,0" /><TextBlock Text="开始" /></StackPanel>
+                    </ui:Button>
+                    <ui:Button x:Name="StopButton" AutomationProperties.AutomationId="StopButton" AutomationProperties.Name="停止"
+                               Style="{StaticResource QuietButton}" Command="{Binding StopCommand}" IsEnabled="{Binding CanStop}" Padding="15,8">
+                        <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="Stop24" FontSize="14" Margin="0,0,6,0" /><TextBlock Text="停止" /></StackPanel>
+                    </ui:Button>
+                </StackPanel>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock AutomationProperties.AutomationId="NavigationTitle" Text="{Binding PageTitle}" FontSize="22" FontWeight="Normal" Foreground="{StaticResource InkBrush}" />
+                    <DockPanel Margin="0,4,0,0" HorizontalAlignment="Stretch">
+                        <TextBlock DockPanel.Dock="Left" Text="任务筛选" Style="{StaticResource SupportingText}" Margin="0,0,6,0" />
+                        <TextBlock Text="{Binding TaskFilterHeading}" ToolTip="{Binding TaskFilterHeading}" Style="{StaticResource SupportingText}" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                </StackPanel>
+            </DockPanel>
+
+            <local:NavigationPageHost Grid.Row="2" AutomationProperties.AutomationId="HomePageRoot" AutomationProperties.Name="主页内容" Style="{StaticResource HomeOnly}">
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="16" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="0.85*" /><ColumnDefinition Width="16" /><ColumnDefinition Width="1.15*" /></Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource SurfacePanel}" Padding="20,16">
+                        <Grid>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Elapsed, StringFormat=已运行 {0}}" Style="{StaticResource SupportingText}" VerticalAlignment="Center" />
+                                <TextBlock Text="任务概览" Style="{StaticResource CardTitle}" />
+                            </DockPanel>
+                            <Grid Grid.Row="1" Margin="0,12,0,10">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="已获取" Style="{StaticResource SummaryLabel}" />
+                                    <TextBlock AutomationProperties.AutomationId="FetchedMetric" Text="{Binding Fetched}" ToolTip="{Binding Fetched}" Style="{StaticResource SummaryNumber}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                                    <TextBlock Text="成功" Style="{StaticResource SummaryLabel}" />
+                                    <TextBlock AutomationProperties.AutomationId="SucceededMetric" Text="{Binding Succeeded}" ToolTip="{Binding Succeeded}" Style="{StaticResource SummaryNumber}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Margin="12,0,0,0">
+                                    <TextBlock Text="失败" Style="{StaticResource SummaryLabel}" />
+                                    <TextBlock AutomationProperties.AutomationId="FailedMetric" Text="{Binding Failed}" ToolTip="{Binding Failed}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource SummaryNumber}">
+                                                <Setter Property="Foreground" Value="{StaticResource ErrorBrush}" />
+                                                <Style.Triggers><DataTrigger Binding="{Binding Failed}" Value="0"><Setter Property="Foreground" Value="{StaticResource InkBrush}" /></DataTrigger></Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                            </Grid>
+                            <Border Grid.Row="2" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,1,0,0" Padding="0,9,0,0">
+                                <WrapPanel>
+                                    <TextBlock AutomationProperties.AutomationId="UvSucceededMetric" Text="{Binding UvSucceeded, StringFormat=UV 成功 {0}}" Style="{StaticResource SupportingText}" Margin="0,0,12,0" />
+                                    <TextBlock AutomationProperties.AutomationId="UvFailedMetric" Text="{Binding UvFailed, StringFormat=UV 失败 {0}}" Style="{StaticResource SupportingText}" Margin="0,0,12,0" />
+                                    <TextBlock Text="{Binding SuccessRate, StringFormat=成功率 {0}}" Style="{StaticResource SupportingText}" />
+                                </WrapPanel>
+                            </Border>
+                        </Grid>
+                    </Border>
+                    <Border Grid.Column="2" Style="{StaticResource SurfacePanel}" Padding="20,16">
+                        <Grid>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Throughput, StringFormat=会话平均  {0:F1} 任务/秒}"
+                                           Style="{StaticResource SupportingText}" VerticalAlignment="Center" />
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="吞吐趋势" Style="{StaticResource CardTitle}" />
+                                    <TextBlock Text="近 60 秒" Style="{StaticResource SupportingText}" VerticalAlignment="Center" Margin="9,2,0,0" />
+                                </StackPanel>
+                            </DockPanel>
+                            <views:ThroughputChart Grid.Row="1" Series="{Binding ThroughputSeries}" Height="108" Margin="0,6,0,0" />
+                        </Grid>
+                    </Border>
                 </Grid>
+
                 <Grid Grid.Row="2">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="360" /><ColumnDefinition Width="18" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                    <ui:Card Style="{StaticResource PanelCard}" Padding="18,16">
-                        <ScrollViewer AutomationProperties.AutomationId="RealtimeConfigurationScrollViewer" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
-                            <StackPanel>
-                                <DockPanel><TextBlock Text="实时配置" FontSize="16" FontWeight="SemiBold" /><TextBlock DockPanel.Dock="Right" AutomationProperties.AutomationId="ConfigVersion" Text="{Binding ConfigurationVersion}" Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Right" /></DockPanel>
-                                <TextBlock Text="修改自动生效 · 无需重启" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,12" />
-                                <TextBlock Text="任务名称" Style="{StaticResource FieldLabel}" />
-                                <ui:TextBox AutomationProperties.AutomationId="TaskNameInput" AutomationProperties.Name="获取任务名称" Text="{Binding TaskName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="填写要获取的任务名称" MaxLength="256" Style="{StaticResource FieldInput}" />
-                                <TextBlock Text="按名称取任务 · 修改从下一次获取请求生效" FontSize="10" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,12" TextWrapping="Wrap" />
-                                <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="12" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="12" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                                    <StackPanel>
-                                        <TextBlock Text="获取任务间隔（毫秒）" Style="{StaticResource FieldLabel}" />
-                                        <ui:TextBox AutomationProperties.AutomationId="FetchIntervalInput" AutomationProperties.Name="每次获取请求间隔毫秒" Text="{Binding FetchIntervalMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldInput}" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="2">
-                                        <TextBlock Text="UV 执行间隔（毫秒）" Style="{StaticResource FieldLabel}" />
-                                        <ui:TextBox AutomationProperties.AutomationId="UvIntervalInput" AutomationProperties.Name="单任务内UV间隔毫秒" Text="{Binding UvIntervalMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldInput}" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Row="2">
-                                        <TextBlock Text="任务间隔（毫秒）" Style="{StaticResource FieldLabel}" />
-                                        <ui:TextBox AutomationProperties.AutomationId="ExecutionIntervalInput" AutomationProperties.Name="两父任务间隔毫秒" Text="{Binding ExecutionIntervalMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldInput}" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Row="2" Grid.Column="2">
-                                        <TextBlock Text="执行倍率 · 0.1–100" Style="{StaticResource FieldLabel}" />
-                                        <ui:TextBox AutomationProperties.AutomationId="MultiplierInput" AutomationProperties.Name="执行倍率" Text="{Binding Multiplier, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldInput}" />
-                                    </StackPanel>
-                                </Grid>
-                                <Grid Margin="0,14,0,0">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="12" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="代理模式" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                        <ui:ToggleSwitch AutomationProperties.AutomationId="ProxyModeToggle" AutomationProperties.Name="代理模式"
-                                                         IsChecked="{Binding ProxyMode, Mode=TwoWay}" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="2" Orientation="Horizontal">
-                                        <TextBlock Text="隐藏模式" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                        <ui:ToggleSwitch AutomationProperties.AutomationId="HiddenModeToggle" AutomationProperties.Name="隐藏模式"
-                                                         IsChecked="{Binding HiddenMode, Mode=TwoWay}" />
-                                    </StackPanel>
-                                </Grid>
-                                <TextBlock Text="从下一条任务生效 · 代理使用 IP 接口" FontSize="10" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0" />
-                                <TextBlock AutomationProperties.AutomationId="ValidationMessage" Text="{Binding ValidationMessage}" Foreground="#C56B42" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0">
-                                    <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger></Style.Triggers></Style></TextBlock.Style>
-                                </TextBlock>
-                                <ui:Button AutomationProperties.AutomationId="ApplyLiveButton" Content="立即应用" Command="{Binding ApplyLiveCommand}" Appearance="Primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,10,0,0" />
-                                <TextBlock AutomationProperties.AutomationId="ConfigNotice" Text="{Binding ConfigurationNotice}" FontSize="10" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,8" TextWrapping="Wrap" />
-                                <ui:Button Content="完整设置 · 接口与调度 →" Command="{Binding ShowSettingsCommand}" Style="{StaticResource QuietButton}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
-                                <Border Background="#F0EFFD" CornerRadius="8" Padding="10,8" Margin="0,10,0,10">
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding FetchCadence}" FontSize="11" Foreground="{StaticResource AccentBrush}" TextWrapping="Wrap" />
-                                        <TextBlock Text="{Binding EffectiveUvCadence}" FontSize="11" Foreground="{StaticResource AccentBrush}" Margin="0,4,0,0" TextWrapping="Wrap" />
-                                        <TextBlock Text="{Binding EffectiveCadence}" FontSize="11" Foreground="{StaticResource AccentBrush}" Margin="0,4,0,0" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                </Border>
-                                <TextBlock Text="获取：每次请求的限速；UV：单任务内 UV 之间等待；任务：两父任务之间等待。倍率仅缩放 UV / 任务等待，不复制 UV。" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" FontSize="10" />
-                                <Border Height="1" Background="{StaticResource StrokeBrush}" Margin="0,10,0,8" />
-                                <TextBlock Text="运行快照" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,5" />
-                                <TextBlock Text="{Binding ModeSummary}" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip="{Binding ModeSummary}" />
-                                <TextBlock Text="{Binding SchedulingSummary}" Foreground="{StaticResource MutedBrush}" FontSize="10" Margin="0,3,0,0" TextWrapping="Wrap" />
-                                <TextBlock Text="{Binding ResourceSummary}" Foreground="{StaticResource MutedBrush}" FontSize="10" Margin="0,3,0,0" TextWrapping="Wrap" />
-                            </StackPanel>
-                        </ScrollViewer>
-                    </ui:Card>
-                    <ui:Card Grid.Column="2" Style="{StaticResource PanelCard}" Padding="20,18">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="16" /><ColumnDefinition Width="320" /></Grid.ColumnDefinitions>
+                    <Border Grid.Column="2" Style="{StaticResource SurfacePanel}" Padding="0">
+                        <Grid>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                            <DockPanel Margin="18,14,18,10">
+                                <TextBlock DockPanel.Dock="Right" AutomationProperties.AutomationId="ConfigVersion" Text="{Binding ConfigurationVersion}"
+                                           Style="{StaticResource SupportingText}" VerticalAlignment="Center" />
+                                <TextBlock Text="任务参数" Style="{StaticResource CardTitle}" />
+                            </DockPanel>
+                            <ScrollViewer Grid.Row="1" AutomationProperties.AutomationId="RealtimeConfigurationScrollViewer"
+                                          VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel Margin="18,3,18,10">
+                                    <TextBlock Text="任务名称" Style="{StaticResource FieldLabel}" />
+                                    <ui:TextBox AutomationProperties.AutomationId="TaskNameInput" AutomationProperties.Name="获取任务名称"
+                                                Style="{StaticResource FieldInput}" Text="{Binding TaskName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                MaxLength="256" PlaceholderText="按名称获取任务" ToolTip="从下一次获取请求生效" />
+                                    <Grid Margin="0,10,0,0">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="12" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="10" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                                        <StackPanel Grid.Row="0" Grid.Column="0">
+                                            <TextBlock Text="获取间隔 (ms)" Style="{StaticResource FieldLabel}" />
+                                            <ui:TextBox AutomationProperties.AutomationId="FetchIntervalInput" AutomationProperties.Name="每次获取请求间隔毫秒"
+                                                        Text="{Binding FetchIntervalMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldInput}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Row="0" Grid.Column="2">
+                                            <TextBlock Text="UV 间隔 (ms)" Style="{StaticResource FieldLabel}" />
+                                            <ui:TextBox AutomationProperties.AutomationId="UvIntervalInput" AutomationProperties.Name="单任务内UV间隔毫秒"
+                                                        Text="{Binding UvIntervalMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldInput}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Row="2" Grid.Column="0">
+                                            <TextBlock Text="父任务间隔 (ms)" Style="{StaticResource FieldLabel}" />
+                                            <ui:TextBox AutomationProperties.AutomationId="ExecutionIntervalInput" AutomationProperties.Name="两父任务间隔毫秒"
+                                                        Text="{Binding ExecutionIntervalMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldInput}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Row="2" Grid.Column="2">
+                                            <TextBlock Text="执行倍率" Style="{StaticResource FieldLabel}" />
+                                            <ui:TextBox AutomationProperties.AutomationId="MultiplierInput" AutomationProperties.Name="执行倍率"
+                                                        Text="{Binding Multiplier, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldInput}" ToolTip="范围 0.1–100" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <UniformGrid Columns="2" Margin="0,12,0,0">
+                                        <DockPanel Margin="0,0,6,0" ToolTip="从下一条任务生效，代理使用 IP 接口">
+                                            <ui:ToggleSwitch DockPanel.Dock="Right" Style="{StaticResource WorkbenchSwitch}" AutomationProperties.AutomationId="ProxyModeToggle"
+                                                             AutomationProperties.Name="代理模式" IsChecked="{Binding ProxyMode, Mode=TwoWay}" />
+                                            <TextBlock Text="代理模式" VerticalAlignment="Center" FontSize="12" />
+                                        </DockPanel>
+                                        <DockPanel Margin="6,0,0,0" ToolTip="从下一条任务生效">
+                                            <ui:ToggleSwitch DockPanel.Dock="Right" Style="{StaticResource WorkbenchSwitch}" AutomationProperties.AutomationId="HiddenModeToggle"
+                                                             AutomationProperties.Name="隐藏模式" IsChecked="{Binding HiddenMode, Mode=TwoWay}" />
+                                            <TextBlock Text="隐藏模式" VerticalAlignment="Center" FontSize="12" />
+                                        </DockPanel>
+                                    </UniformGrid>
+                                    <Border BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,1,0,0" Margin="0,12,0,0" Padding="0,10,0,0">
+                                        <StackPanel>
+                                            <TextBlock Text="实际生效间隔" FontSize="12" FontWeight="Normal" Margin="0,0,0,5" />
+                                            <WrapPanel TextElement.Foreground="{StaticResource MutedBrush}" TextElement.FontSize="12">
+                                                <TextBlock Text="{Binding FetchCadence, StringFormat=获取 {0}}" Margin="0,0,10,0" />
+                                                <TextBlock Text="{Binding EffectiveUvCadence, StringFormat=UV {0}}" Margin="0,0,10,0" />
+                                                <TextBlock Text="{Binding EffectiveCadence, StringFormat=父任务 {0}}" />
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+                            <Border Grid.Row="2" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,1,0,0" Padding="16,9">
+                                <StackPanel>
+                                    <TextBlock AutomationProperties.AutomationId="ValidationMessage" Text="{Binding ValidationMessage}"
+                                               Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" FontSize="12" Margin="0,0,0,6">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger></Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <DockPanel>
+                                        <ui:Button DockPanel.Dock="Right" AutomationProperties.AutomationId="ApplyLiveButton" Content="立即应用"
+                                                   Command="{Binding ApplyLiveCommand}" Style="{StaticResource QuietButton}" Margin="8,0,0,0" />
+                                        <TextBlock AutomationProperties.AutomationId="ConfigNotice" Text="{Binding ConfigurationNotice}" Style="{StaticResource SupportingText}"
+                                                   VerticalAlignment="Center" TextWrapping="Wrap" ToolTip="参数修改后自动校验并应用" />
+                                    </DockPanel>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource SurfacePanel}" Padding="0">
                         <Grid>
                             <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                            <Grid Margin="0,0,0,16">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center"><TextBlock Text="实时日志" FontSize="16" FontWeight="SemiBold" /><TextBlock Text="任务执行的每一步，都有迹可循" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0" /></StackPanel>
-                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"><ui:Button Content="打开目录" Style="{StaticResource QuietButton}" Command="{Binding OpenLogsCommand}" Margin="0,0,6,0" /><ui:Button Content="清空" Style="{StaticResource QuietButton}" Command="{Binding ClearLogsCommand}" /></StackPanel>
-                            </Grid>
-                            <Border Grid.Row="1" Background="{StaticResource PageBrush}" CornerRadius="8" Padding="12,10" Margin="0,0,0,14">
+                            <DockPanel Margin="18,13,18,12">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                                    <ui:Button Content="打开目录" Style="{StaticResource QuietButton}" Command="{Binding OpenLogsCommand}" Margin="0,0,6,0" />
+                                    <ui:Button Content="清空" Style="{StaticResource QuietButton}" Command="{Binding ClearLogsCommand}" />
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="活动日志" Style="{StaticResource CardTitle}" />
+                                    <WrapPanel TextElement.Foreground="{StaticResource MutedBrush}" TextElement.FontSize="12" Margin="0,4,0,0">
+                                        <TextBlock Margin="0,0,12,0"><Run Text="排队 "/><Run Text="{Binding Queued, Mode=OneWay}"/><Run Text=" / "/><Run Text="{Binding QueueCapacity, Mode=OneWay}"/></TextBlock>
+                                        <TextBlock Margin="0,0,12,0"><Run Text="执行中 "/><Run Text="{Binding Active, Mode=OneWay}"/><Run Text=" / "/><Run Text="{Binding ConsumerCount, Mode=OneWay}"/></TextBlock>
+                                        <TextBlock Text="{Binding UvActive, StringFormat=UV 执行中 {0}}" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </DockPanel>
+                            <Border Grid.Row="1" Background="{StaticResource PageBrush}" BorderBrush="{StaticResource StrokeBrush}"
+                                    BorderThickness="0,0,0,1" Padding="18,6">
                                 <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="等待 " FontSize="12" Foreground="{StaticResource MutedBrush}" /><TextBlock Text="{Binding Queued}" FontSize="12" FontWeight="SemiBold" /></StackPanel>
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal"><TextBlock Text="执行中 " FontSize="12" Foreground="{StaticResource MutedBrush}" /><TextBlock Text="{Binding Active}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" /></StackPanel>
-                                    <StackPanel Grid.Column="2" Orientation="Horizontal"><TextBlock Text="已运行 " FontSize="12" Foreground="{StaticResource MutedBrush}" /><TextBlock Text="{Binding Elapsed}" FontSize="12" FontWeight="Medium" /></StackPanel>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="92" /><ColumnDefinition Width="57" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="时间" Style="{StaticResource SupportingText}" FontWeight="Normal" />
+                                    <TextBlock Grid.Column="1" Text="级别" Style="{StaticResource SupportingText}" FontWeight="Normal" />
+                                    <TextBlock Grid.Column="2" Text="消息" Style="{StaticResource SupportingText}" FontWeight="Normal" />
                                 </Grid>
                             </Border>
-                            <ListBox x:Name="LogList" Grid.Row="2" ItemsSource="{Binding Logs}" Background="Transparent" BorderThickness="0" Padding="0" HorizontalContentAlignment="Stretch"
-                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.CanContentScroll="True"
+                            <ListBox x:Name="LogList" Grid.Row="2" ItemsSource="{Binding Logs}" Background="Transparent" BorderThickness="0"
+                                     Padding="0" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.CanContentScroll="True"
                                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
-                                <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}"><Setter Property="Padding" Value="0" /><Setter Property="Margin" Value="0" /><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="VerticalContentAlignment" Value="Top" /></Style></ListBox.ItemContainerStyle>
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                        <Setter Property="Padding" Value="0" />
+                                        <Setter Property="Margin" Value="0" />
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                        <Setter Property="VerticalContentAlignment" Value="Top" />
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
-                                        <Border BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,0,0,1" Padding="0,9">
+                                        <Border BorderBrush="#F0F1F4" BorderThickness="0,0,0,1" Padding="18,6">
                                             <Grid>
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="88" /><ColumnDefinition Width="44" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                                <TextBlock Text="{Binding Time}" FontFamily="Consolas" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,2,5,0" />
-                                                <TextBlock Grid.Column="1" Text="{Binding Level}" FontFamily="Consolas" FontSize="10" FontWeight="SemiBold" Margin="0,2,7,0">
-                                                    <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Foreground" Value="{StaticResource AccentBrush}" /><Style.Triggers><DataTrigger Binding="{Binding Level}" Value="ERROR"><Setter Property="Foreground" Value="#CB686B" /></DataTrigger><DataTrigger Binding="{Binding Level}" Value="WARN"><Setter Property="Foreground" Value="#B98B39" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
-                                                </TextBlock>
-                                                <TextBlock Grid.Column="2" Text="{Binding Message}" TextWrapping="Wrap" FontFamily="Consolas, Microsoft YaHei UI" FontSize="12" Foreground="{StaticResource InkBrush}" />
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="92" /><ColumnDefinition Width="57" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Time}" FontFamily="{StaticResource NumberFont}" Typography.NumeralAlignment="Tabular" FontSize="12" Foreground="{StaticResource MutedBrush}" Margin="0,2,5,0" />
+                                                <Border Grid.Column="1" Style="{StaticResource LogLevelBadge}">
+                                                    <TextBlock Text="{Binding Level}" FontFamily="{StaticResource NumberFont}" FontSize="11" FontWeight="Normal" />
+                                                </Border>
+                                                <TextBlock Grid.Column="2" Text="{Binding Message}" TextWrapping="Wrap"
+                                                           Foreground="{StaticResource InkBrush}" FontSize="13" LineHeight="20" LineStackingStrategy="BlockLineHeight" Margin="0,1,0,0" />
                                             </Grid>
                                         </Border>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
-                            <TextBlock Grid.Row="3" Text="保留最近 1000 条日志 · 每 200ms 批量刷新" FontSize="10" Foreground="{StaticResource MutedBrush}" Margin="0,12,0,0" />
+                            <Border Grid.Row="3" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,1,0,0" Padding="18,7">
+                                <TextBlock Text="{Binding Logs.Count, StringFormat=当前 {0} 条记录  /  保留最近 1000 条}" Style="{StaticResource SupportingText}" />
+                            </Border>
                         </Grid>
-                    </ui:Card>
+                    </Border>
                 </Grid>
             </local:NavigationPageHost>
-            <local:NavigationPageHost Grid.Row="2" AutomationProperties.AutomationId="SettingsPageRoot" AutomationProperties.Name="设置内容" Style="{StaticResource SettingsOnly}">
+
+            <local:NavigationPageHost Grid.Row="2" AutomationProperties.AutomationId="SettingsPageRoot"
+                                      AutomationProperties.Name="设置内容" Style="{StaticResource SettingsOnly}">
                 <views:SettingsView DataContext="{Binding Settings}" />
             </local:NavigationPageHost>
-            <Grid Grid.Row="3" Margin="0,13,0,0">
-                <TextBlock Text="有界队列  /  多消费者并行  /  HTTP 任务管道" FontSize="10" Foreground="{StaticResource MutedBrush}" />
-                <TextBlock Text="配置自动保存 · 用户设置独立存储" FontSize="10" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Right" />
-            </Grid>
         </Grid>
     </Grid>
 </ui:FluentWindow>

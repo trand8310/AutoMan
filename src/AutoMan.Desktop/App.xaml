@@ -9,12 +9,163 @@
                 <ui:ThemesDictionary Theme="Light" />
                 <ui:ControlsDictionary />
             </ResourceDictionary.MergedDictionaries>
-            <SolidColorBrush x:Key="PageBrush" Color="#F5F6FA" />
+            <SolidColorBrush x:Key="PageBrush" Color="#F6F7F9" />
             <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
-            <SolidColorBrush x:Key="InkBrush" Color="#172033" />
-            <SolidColorBrush x:Key="MutedBrush" Color="#7B8496" />
-            <SolidColorBrush x:Key="StrokeBrush" Color="#E7EAF1" />
-            <SolidColorBrush x:Key="AccentBrush" Color="#5A54E8" />
+            <SolidColorBrush x:Key="SubtleBrush" Color="#F2F4F7" />
+            <SolidColorBrush x:Key="StrokeBrush" Color="#E2E5EA" />
+            <SolidColorBrush x:Key="InkBrush" Color="#252A34" />
+            <SolidColorBrush x:Key="MutedBrush" Color="#636C7A" />
+            <SolidColorBrush x:Key="AccentBrush" Color="#315EC9" />
+            <SolidColorBrush x:Key="AccentTintBrush" Color="#EDF2FC" />
+            <SolidColorBrush x:Key="SuccessBrush" Color="#27784C" />
+            <SolidColorBrush x:Key="SuccessTintBrush" Color="#EDF6F0" />
+            <SolidColorBrush x:Key="ErrorBrush" Color="#B33E46" />
+            <SolidColorBrush x:Key="ErrorTintBrush" Color="#FBEFF0" />
+            <SolidColorBrush x:Key="WarningBrush" Color="#8B6018" />
+            <SolidColorBrush x:Key="WarningTintBrush" Color="#FAF3E4" />
+
+            <FontFamily x:Key="BodyFont">Microsoft YaHei UI</FontFamily>
+            <FontFamily x:Key="NumberFont">Segoe UI</FontFamily>
+            <Style TargetType="TextBlock">
+                <Setter Property="FontFamily" Value="{StaticResource BodyFont}" />
+            </Style>
+            <Style x:Key="SurfacePanel" TargetType="Border">
+                <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource StrokeBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="Padding" Value="20" />
+            </Style>
+            <Style x:Key="SectionHeading" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+                <Setter Property="FontSize" Value="16" />
+                <Setter Property="FontWeight" Value="Normal" />
+            </Style>
+            <Style x:Key="SupportingText" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+                <Setter Property="FontSize" Value="12" />
+            </Style>
+            <Style x:Key="FieldLabel" TargetType="TextBlock" BasedOn="{StaticResource SupportingText}">
+                <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+                <Setter Property="FontWeight" Value="Normal" />
+                <Setter Property="Margin" Value="0,0,0,6" />
+            </Style>
+            <Style x:Key="FieldInput" TargetType="ui:TextBox" BasedOn="{StaticResource {x:Type ui:TextBox}}">
+                <Style.Resources>
+                    <CornerRadius x:Key="ControlCornerRadius">4</CornerRadius>
+                </Style.Resources>
+                <Setter Property="FontFamily" Value="{StaticResource BodyFont}" />
+                <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+                <Setter Property="Background" Value="#FFFFFF" />
+                <Setter Property="BorderBrush" Value="#CDD2DA" />
+                <Setter Property="CaretBrush" Value="{StaticResource InkBrush}" />
+                <Setter Property="MinHeight" Value="36" />
+                <Setter Property="Padding" Value="10,6" />
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="ClearButtonEnabled" Value="False" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Style.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True">
+                        <Setter Property="BorderBrush" Value="#8C99AD" />
+                    </Trigger>
+                    <Trigger Property="IsReadOnly" Value="True">
+                        <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+                        <Setter Property="Background" Value="{StaticResource PageBrush}" />
+                    </Trigger>
+                    <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                        <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+            <Style x:Key="WorkbenchSwitch" TargetType="ui:ToggleSwitch" BasedOn="{StaticResource {x:Type ui:ToggleSwitch}}">
+                <Setter Property="Width" Value="38" />
+                <Setter Property="Height" Value="28" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ui:ToggleSwitch">
+                            <Grid Background="Transparent">
+                                <Border x:Name="Track" Background="#E5E8ED" BorderBrush="#B0B8C4" BorderThickness="1"
+                                        Height="20" CornerRadius="10" VerticalAlignment="Center">
+                                    <Ellipse x:Name="Thumb" Width="12" Height="12" Margin="3,0"
+                                             Fill="#747E8E" HorizontalAlignment="Left" />
+                                </Border>
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Track" Property="Background" Value="{StaticResource AccentBrush}" />
+                                    <Setter TargetName="Track" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                    <Setter TargetName="Thumb" Property="Fill" Value="{StaticResource SurfaceBrush}" />
+                                    <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right" />
+                                </Trigger>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Track" Property="BorderBrush" Value="{StaticResource InkBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Track" Property="BorderBrush" Value="{StaticResource InkBrush}" />
+                                    <Setter TargetName="Track" Property="BorderThickness" Value="2" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.55" /></Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="QuietButton" TargetType="ui:Button">
+                <Setter Property="FontFamily" Value="{StaticResource BodyFont}" />
+                <Setter Property="OverridesDefaultStyle" Value="True" />
+                <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+                <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource StrokeBrush}" />
+                <Setter Property="MouseOverBackground" Value="{StaticResource SubtleBrush}" />
+                <Setter Property="PressedBackground" Value="#E8ECF3" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Padding" Value="11,7" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ui:Button">
+                            <Border x:Name="Face" CornerRadius="4" Padding="{TemplateBinding Padding}"
+                                    Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}">
+                                <ContentPresenter RecognizesAccessKey="True"
+                                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Face" Property="Background"
+                                            Value="{Binding MouseOverBackground, RelativeSource={RelativeSource TemplatedParent}}" />
+                                    <Setter TargetName="Face" Property="BorderBrush" Value="#A2B0C5" />
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="Face" Property="Background"
+                                            Value="{Binding PressedBackground, RelativeSource={RelativeSource TemplatedParent}}" />
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Face" Property="BorderBrush" Value="{StaticResource InkBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter TargetName="Face" Property="Background" Value="{StaticResource SubtleBrush}" />
+                                    <Setter TargetName="Face" Property="BorderBrush" Value="{StaticResource StrokeBrush}" />
+                                    <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+                                    <Setter TargetName="Face" Property="Opacity" Value="0.70" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="PrimaryCommandButton" TargetType="ui:Button" BasedOn="{StaticResource QuietButton}">
+                <Setter Property="Foreground" Value="{StaticResource SurfaceBrush}" />
+                <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                <Setter Property="MouseOverBackground" Value="#2752B8" />
+                <Setter Property="PressedBackground" Value="#21469E" />
+                <Setter Property="FontWeight" Value="Normal" />
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </prism:PrismApplication>

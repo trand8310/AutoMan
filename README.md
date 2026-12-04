@@ -14,7 +14,7 @@ Windows / WPF 桌面项目。点击 **开始** 后，后台生产者持续获取
 | Serilog.Sinks.File | 7.0.0 | JSON Lines 按天及大小滚动落盘 |
 | Serilog.Sinks.Async | 2.1.0 | 异步日志写入，减少界面与消费者等待 |
 
-界面采用蓝紫强调色和双页结构：**主页**集中展示父任务指标、UV 成功/失败数、任务名称、获取任务间隔、UV 执行间隔、父任务间隔、倍率及虚拟化日志；**设置页**管理任务获取、IP/设备接口、空任务轮询/超时及调度结构；任务执行、结果回调和 Bearer Token 编辑项暂时移除。左侧整项图标和文字均可点击，当前页以紫色底和左侧指示条标识；切换只改变视图，任务持续运行。吞吐为本次会话平均完成父任务数/秒（成功 + 失败），成功率按已完成父任务计算，UV 不混入任务统计。
+顶部导航可切换工作台和设置。**工作台**展示会话任务总数、成功与失败数，以及最近 60 秒的吞吐趋势。下方可查看活动日志和并发、队列占用，并调整实时参数。**设置页**管理任务来源、并发调度和请求参数。切换页面时任务持续运行。吞吐为本次会话平均完成父任务数/秒（成功 + 失败），成功率按已完成父任务计算，UV 单独计数。
 
 ![运行中的 Fluent 工作台](<artifacts/ui-preview.png>)
 
@@ -50,7 +50,7 @@ dotnet run --project src/AutoMan.Desktop -c Release
 
 ## 接入真实任务接口
 
-进入左侧 **设置**，预先填写地址，关闭演示模式并应用；各项输入约 400ms 自动校验，填写中不完整的草稿不会替换有效配置：
+进入顶部 **设置**，预先填写地址，关闭演示模式并应用；各项输入约 400ms 自动校验，填写中不完整的草稿不会替换有效配置：
 
 | 配置 | 方法 | 用途 |
 | --- | --- | --- |
@@ -405,7 +405,7 @@ powershell -ExecutionPolicy Bypass -File tests/desktop-http-smoke.ps1
 # 正式模式不配置 ExecuteUrl：4 条 Chromium 任务访问本地页面并通过回调上报
 powershell -ExecutionPolicy Bypass -File tests/desktop-http-smoke.ps1 -WithoutExecuteUrl
 
-# 单任务多UV：实际鼠标点击左侧文字切页、获取/UV间隔热更新、10父任务/30UV、单会话
+# 单任务多UV：实际鼠标点击导航文字切页、获取/UV间隔热更新、10父任务/30UV、单会话
 # 鼠标模式需要活动且未锁屏的交互桌面；远程后台/CI可显式使用UI Automation Invoke
 powershell -ExecutionPolicy Bypass -File tests/desktop-uv-smoke.ps1
 powershell -ExecutionPolicy Bypass -File tests/desktop-uv-smoke.ps1 -UseInvokeNavigation

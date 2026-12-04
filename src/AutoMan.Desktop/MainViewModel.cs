@@ -14,6 +14,8 @@ using Serilog;
 
 namespace AutoMan.Desktop;
 
+public readonly record struct ThroughputSample(double ElapsedSeconds, double TasksPerSecond);
+
 /// <summary>Workspace presentation. Configuration changes never replace the active scheduler.</summary>
 public sealed class MainViewModel : BindableBase, IDisposable
 {
@@ -27,6 +29,8 @@ public sealed class MainViewModel : BindableBase, IDisposable
     private readonly DispatcherTimer _liveTimer;
     private readonly ConcurrentQueue<LogEntry> _pendingLogs = new();
     private readonly Stopwatch _elapsed = new();
+    private double _lastSampleSeconds;
+    private long _lastSampleCompleted;
     private RunnerSnapshot? _latestSnapshot;
     private RunnerSnapshot? _snapshot;
     private int _pendingCount, _droppedLogs;
@@ -60,7 +64,7 @@ public sealed class MainViewModel : BindableBase, IDisposable
         _liveTimer.Tick += OnLiveTimer;
         SyncLiveValues();
         _settingsSubscription = events.GetEvent<SettingsChangedEvent>().Subscribe(OnSettingsChanged);
-        QueueLog("INFO", "工作台已就绪；实时参数与设置页修改均可热更新。 ");
+        QueueLog("INFO", $"已加载配置 {ConfigurationVersion} · {ModeSummary}");
         _refreshTimer.Start();
     }
 
@@ -80,15 +84,14 @@ public sealed class MainViewModel : BindableBase, IDisposable
         {
             if (!SetProperty(ref _isSettingsPage, value)) return;
             if (!value) Settings.ApplyPending();
-            RaisePropertyChanged(nameof(PageTitle)); RaisePropertyChanged(nameof(PageDescription));
-            RaisePropertyChanged(nameof(NavigationLabel));
+            RaisePropertyChanged(nameof(PageTitle));
             RaisePropertyChanged(nameof(IsHomePage));
         }
     }
     public bool IsHomePage => !IsSettingsPage;
     public string PageTitle => IsSettingsPage ? "设置与接口" : "并发任务工作台";
-    public string PageDescription => IsSettingsPage ? "接口与执行参数热更新，调度保持原样。" : "运行不中断，配置实时同步。";
-    public string NavigationLabel => IsSettingsPage ? "AUTOMAN  /  SETTINGS" : "AUTOMAN  /  WORKSPACE";
+    public string TaskFilterHeading =>
+        string.IsNullOrWhiteSpace(_configuration.Current.TaskName) ? "全部任务" : _configuration.Current.TaskName;
     public string TaskName { get => _taskName; set { if (SetProperty(ref _taskName, value)) ScheduleLiveApply(); } }
     public string Multiplier { get => _multiplier; set { if (SetProperty(ref _multiplier, value)) ScheduleLiveApply(); } }
     public string ExecutionIntervalMs { get => _executionIntervalMs; set { if (SetProperty(ref _executionIntervalMs, value)) ScheduleLiveApply(); } }
@@ -99,16 +102,18 @@ public sealed class MainViewModel : BindableBase, IDisposable
     public string ConfigurationNotice { get => _configurationNotice; private set => SetProperty(ref _configurationNotice, value); }
     public string ConfigurationVersion => $"v{_configuration.Version}";
     public string ModeSummary => _configuration.Current.DemoMode ? "演示模式" : "HTTP 任务模式";
+    public int QueueCapacity => _configuration.Current.QueueCapacity;
+    public int ConsumerCount => _configuration.Current.ConsumerCount;
     public string SchedulingSummary => $"{_configuration.Current.ConsumerCount} 个消费者 · 队列 {_configuration.Current.QueueCapacity}";
-    public string EffectiveCadence => $"{_configuration.Current.ExecutionIntervalMs / _configuration.Current.Multiplier:0.##} ms / 任务";
-    public string EffectiveUvCadence => $"{_configuration.Current.UvIntervalMs / _configuration.Current.Multiplier:0.##} ms / UV";
-    public string FetchCadence => $"{_configuration.Current.FetchIntervalMs} ms / 获取";
+    public string EffectiveCadence => $"{_configuration.Current.ExecutionIntervalMs / _configuration.Current.Multiplier:0.##} ms";
+    public string EffectiveUvCadence => $"{_configuration.Current.UvIntervalMs / _configuration.Current.Multiplier:0.##} ms";
+    public string FetchCadence => $"{_configuration.Current.FetchIntervalMs} ms";
     public string ResourceSummary
     {
         get
         {
             var options = _configuration.Current;
-            return $"IP：{(string.IsNullOrWhiteSpace(options.IpUrl) ? "未启用" : "已配置")}  ·  设备：{(string.IsNullOrWhiteSpace(options.DeviceUrl) ? "未启用" : "已配置")}";
+            return $"IP：{(string.IsNullOrWhiteSpace(options.IpUrl) ? "未启用" : "已配置")}    设备：{(string.IsNullOrWhiteSpace(options.DeviceUrl) ? "未启用" : "已配置")}";
         }
     }
     public bool CanEdit => !_isRunning && !_disposed;
@@ -124,7 +129,8 @@ public sealed class MainViewModel : BindableBase, IDisposable
     public int Queued => _snapshot?.Queued ?? 0;
     public int Active => _snapshot?.Active ?? 0;
     public string Elapsed => _elapsed.Elapsed.TotalHours >= 1 ? _elapsed.Elapsed.ToString(@"hh\:mm\:ss") : _elapsed.Elapsed.ToString(@"mm\:ss");
-    public string Throughput => _elapsed.Elapsed.TotalSeconds < 0.1 ? "0.0 /s" : $"{(Succeeded + Failed) / _elapsed.Elapsed.TotalSeconds:F1} /s";
+    public double Throughput => _elapsed.Elapsed.TotalSeconds < 0.1 ? 0 : (Succeeded + Failed) / _elapsed.Elapsed.TotalSeconds;
+    public IReadOnlyList<ThroughputSample> ThroughputSeries { get; private set; } = [];
     public string SuccessRate => Succeeded + Failed == 0 ? "—" : $"{100d * Succeeded / (Succeeded + Failed):F1}%";
 
     private void ScheduleLiveApply()
@@ -203,7 +209,7 @@ public sealed class MainViewModel : BindableBase, IDisposable
         if (_disposed) return;
         if (!_dispatcher.CheckAccess()) { _ = _dispatcher.BeginInvoke(() => OnSettingsChanged(change)); return; }
         if (!_liveDirty) SyncLiveValues();
-        foreach (var property in new[] { nameof(ConfigurationVersion), nameof(ModeSummary), nameof(SchedulingSummary), nameof(EffectiveCadence), nameof(EffectiveUvCadence), nameof(FetchCadence), nameof(ResourceSummary) }) RaisePropertyChanged(property);
+        foreach (var property in new[] { nameof(ConfigurationVersion), nameof(TaskFilterHeading), nameof(ModeSummary), nameof(SchedulingSummary), nameof(QueueCapacity), nameof(ConsumerCount), nameof(EffectiveCadence), nameof(EffectiveUvCadence), nameof(FetchCadence), nameof(ResourceSummary) }) RaisePropertyChanged(property);
         ConfigurationNotice = $"{ConfigurationVersion} 已同步 · {DateTime.Now:HH:mm:ss}";
         QueueLog("INFO", $"配置已更新 · {ConfigurationVersion} · {(_isRunning ? "当前队列与消费者保持运行" : "下次开始直接使用")}");
     }
@@ -218,6 +224,10 @@ public sealed class MainViewModel : BindableBase, IDisposable
         Status = "运行中";
         ApplySnapshot(null);
         Interlocked.Exchange(ref _latestSnapshot, null);
+        _lastSampleSeconds = 0;
+        _lastSampleCompleted = 0;
+        ThroughputSeries = [];
+        RaisePropertyChanged(nameof(ThroughputSeries));
         _elapsed.Restart();
         try
         {
@@ -277,11 +287,26 @@ public sealed class MainViewModel : BindableBase, IDisposable
     {
         var snapshot = Interlocked.Exchange(ref _latestSnapshot, null);
         if (snapshot is not null) ApplySnapshot(snapshot);
+        if (_isRunning) SampleThroughput();
         for (var i = 0; i < 250 && _pendingLogs.TryDequeue(out var entry); i++) { Interlocked.Decrement(ref _pendingCount); Logs.Add(entry); }
         var dropped = Interlocked.Exchange(ref _droppedLogs, 0);
         if (dropped > 0) Logs.Add(new LogEntry(DateTime.Now.ToString("HH:mm:ss.fff"), "WARN", $"界面已省略 {dropped} 条高频日志。"));
         while (Logs.Count > 1000) Logs.RemoveAt(0);
         RaisePropertyChanged(nameof(Elapsed)); RaisePropertyChanged(nameof(Throughput)); RaisePropertyChanged(nameof(SuccessRate));
+    }
+    private void SampleThroughput()
+    {
+        double seconds = _elapsed.Elapsed.TotalSeconds;
+        double interval = seconds - _lastSampleSeconds;
+        if (interval <= 0 || (_elapsed.IsRunning && interval < 1)) return;
+
+        long completed = Math.Max(_lastSampleCompleted, Succeeded + Failed);
+        var sample = new ThroughputSample(seconds, (completed - _lastSampleCompleted) / interval);
+        ThroughputSeries = ThroughputSeries.SkipWhile(point => point.ElapsedSeconds < seconds - 60)
+            .Append(sample).ToArray();
+        _lastSampleSeconds = seconds;
+        _lastSampleCompleted = completed;
+        RaisePropertyChanged(nameof(ThroughputSeries));
     }
     private void ClearLogs()
     {

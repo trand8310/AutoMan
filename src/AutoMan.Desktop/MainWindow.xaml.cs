@@ -39,7 +39,8 @@ public partial class MainWindow : FluentWindow
 
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {
-        ApplicationAccentColorManager.Apply(Color.FromRgb(90, 84, 232), ApplicationTheme.Light);
+        var accent = (SolidColorBrush)FindResource("AccentBrush");
+        ApplicationAccentColorManager.Apply(accent.Color, ApplicationTheme.Light);
         _logScroll = FindChild<ScrollViewer>(LogList);
     }
 
