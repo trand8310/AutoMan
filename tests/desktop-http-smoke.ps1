@@ -37,6 +37,7 @@ try {
     }
     if ($WithoutExecuteUrl) {
         $settings.Remove('ExecuteUrl')
+        $settings.HiddenMode = $true
         $settings.IpUrl = "$apiUrl/resources/ip"
         $settings.DeviceUrl = "$apiUrl/resources/device"
     }
@@ -76,13 +77,62 @@ try {
             $phase.ipRequests -ne $taskCount -or $phase.deviceRequests -ne $taskCount -or
             @($stats.callbacks | Where-Object success).Count -ne $taskCount) { throw 'Chromium execution, resource preparation, or callbacks did not match.' }
     } elseif ($stats.maxActive -ne 4) { throw 'HTTP concurrency mismatch.' }
-    Start-Sleep -Milliseconds 500
     foreach ($metric in @(@('FetchedMetric', [string]$taskCount), @('SucceededMetric', [string]$expectedSuccess), @('FailedMetric', [string]$expectedFailure))) {
-        $control = Find-Control $metric[0]
-        if ($null -eq $control -or $control.Current.Name -ne $metric[1]) { throw "Metric mismatch: $($metric[0])" }
+        # Result callbacks finish independently of the batched Dispatcher refresh.
+        for ($attempt = 0; $attempt -lt 50; $attempt++) {
+            $control = Find-Control $metric[0]
+            if ($null -ne $control -and $control.Current.Name -eq $metric[1]) { break }
+            Start-Sleep -Milliseconds 100
+        }
+        if ($attempt -eq 50) { throw "Metric mismatch: $($metric[0]), expected $($metric[1]), saw '$($control.Current.Name)'." }
     }
     if ($WithoutExecuteUrl) {
         Write-Output "PASS: desktop Playwright reached the local page for $taskCount tasks and reported each result; UI metrics match."
+        function Wait-WorkbenchControl([string]$id) {
+            for ($retry = 0; $retry -lt 120; $retry++) {
+                $item = Find-Control $id
+                if ($null -ne $item -and $item.Current.IsEnabled -and -not $item.Current.IsOffscreen) { return $item }
+                Start-Sleep -Milliseconds 100
+            }
+            throw "Workbench control was not ready: $id"
+        }
+        function Invoke-WorkbenchButton([string]$id) {
+            (Wait-WorkbenchControl $id).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        }
+        Invoke-WorkbenchButton 'SettingsNavButton'
+        Invoke-WorkbenchButton 'BrowserSettingsTab'
+        $launch = Wait-WorkbenchControl 'BrowserLaunchConcurrencyInput'
+        if ($launch.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -ne '2') {
+            throw 'Browser settings did not bind to the shared store.'
+        }
+        Invoke-WorkbenchButton 'DebugNavButton'
+        Invoke-WorkbenchButton 'DebugSampleButton'
+        $headless = (Wait-WorkbenchControl 'DebugHeadlessToggle').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+        if ($headless.Current.ToggleState -eq [System.Windows.Automation.ToggleState]::Off) { $headless.Toggle() }
+        Invoke-WorkbenchButton 'DebugRunButton'
+        $status = Wait-WorkbenchControl 'DebugStatus'
+        for ($i = 0; $i -lt 150 -and $status.Current.Name -ne '等待关闭'; $i++) { Start-Sleep -Milliseconds 100 }
+        if ($status.Current.Name -ne '等待关闭') { throw "Debug form did not finish: $($status.Current.Name)" }
+        Invoke-WorkbenchButton 'DebugCaptureButton'
+        $null = Wait-WorkbenchControl 'DebugOpenScreenshotButton'
+        Invoke-WorkbenchButton 'MonitorNavButton'
+        Invoke-WorkbenchButton 'StopBrowserRun'
+        Invoke-WorkbenchButton 'DebugNavButton'
+        $null = Wait-WorkbenchControl 'DebugRunButton'
+        $diagnostics = Join-Path $dataDir 'diagnostics'
+        $history = @(Get-ChildItem $diagnostics -Filter 'runs-*.jsonl' | ForEach-Object {
+            foreach ($line in [IO.File]::ReadAllLines($_.FullName)) { $line | ConvertFrom-Json }
+        })
+        $held = @($history | Where-Object ConsumerId -eq 0)
+        if ($history.Count -ne ($taskCount + 1) -or $held.Count -ne 1 -or $held[0].Status -ne '已停止' -or
+            -not [IO.File]::Exists($held[0].Screenshot)) { throw 'Monitor history or debug capture mismatch.' }
+        Invoke-WorkbenchButton 'LogsNavButton'
+        Invoke-WorkbenchButton 'PauseLogButton'
+        $null = Wait-WorkbenchControl 'LogSearchInput'
+        Invoke-WorkbenchButton 'HomeNavButton'
+        $null = Wait-WorkbenchControl 'StopButton'
+        if ((Invoke-RestMethod $apiUrl -TimeoutSec 2).resultCount -ne $taskCount) { throw 'Debug run changed queue callbacks.' }
+        Write-Output 'PASS: browser settings, offline debug form, PNG, isolated stop, history, log viewer and active queue.'
     } else {
         Write-Output 'PASS: desktop HTTP DI pipeline processed 40 tasks, 36 succeeded, 4 failed; UI metrics match.'
         Write-Output 'PASS: 4 concurrent consumers and 40 result callbacks against real sample API.'
@@ -100,6 +150,7 @@ try {
     $summary = @($events | Where-Object { $_.MessageTemplate -like 'Session completed*' })
     $warnings = @($events | Where-Object { $_.Level -eq 'Warning' -and $_.Properties.EngineMessage -like 'Execution failed*' })
     if ($summary.Count -ne 1 -or $summary[0].Properties.Succeeded -ne $expectedSuccess -or $summary[0].Properties.Failed -ne $expectedFailure -or $warnings.Count -ne $expectedFailure) { throw 'HTTP Serilog counts or warning levels mismatch.' }
+    if ($summary[0].Properties.Reported -ne $taskCount -or $summary[0].Properties.ReportFailed -ne 0) { throw 'Separate callback counters mismatch.' }
     Write-Output 'PASS: Serilog execution warnings and structured summary match HTTP outcomes.'
     Write-Output "Test data: $dataDir"
 } finally {

@@ -16,7 +16,7 @@ public static class LayeredSettingsTests
     [
         "DemoMode", "FetchUrl", "TaskName", "ExecuteUrl", "ResultUrl", "IpUrl", "DeviceUrl",
         "Multiplier", "ExecutionIntervalMs", "FetchIntervalMs", "UvIntervalMs", "ConsumerCount",
-        "QueueCapacity", "PollIntervalMs", "RequestTimeoutSeconds", "ProxyMode", "HiddenMode"
+        "QueueCapacity", "PollIntervalMs", "RequestTimeoutSeconds", "ProxyMode", "ProxyRealIp", "ProxyIpDetails", "HiddenMode"
     ];
 
     public static Task LayerPrecedenceAndDelta()

@@ -164,6 +164,8 @@ public sealed class JsonSettingsService : ISettingsService
 
         public bool DemoMode { get; set; } = true;
         public bool ProxyMode { get; set; }
+        public bool ProxyRealIp { get; set; }
+        public bool ProxyIpDetails { get; set; }
         public bool HiddenMode { get; set; }
         public string TaskName { get; set; } = "";
         public string FetchUrl { get; set; } = "";
@@ -184,6 +186,8 @@ public sealed class JsonSettingsService : ISettingsService
         {
             DemoMode = options.DemoMode,
             ProxyMode = options.ProxyMode,
+            ProxyRealIp = options.ProxyRealIp,
+            ProxyIpDetails = options.ProxyIpDetails,
             HiddenMode = options.HiddenMode,
             TaskName = options.TaskName ?? "",
             FetchUrl = options.FetchUrl ?? "",
@@ -205,6 +209,8 @@ public sealed class JsonSettingsService : ISettingsService
         {
             DemoMode = DemoMode,
             ProxyMode = ProxyMode,
+            ProxyRealIp = ProxyRealIp,
+            ProxyIpDetails = ProxyIpDetails,
             HiddenMode = HiddenMode,
             TaskName = TaskName ?? "",
             FetchUrl = FetchUrl ?? "",

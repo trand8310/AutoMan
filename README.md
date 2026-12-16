@@ -1,22 +1,32 @@
-# AutoMan · .NET 10 并发任务桌面客户端
+# AutoMan · Playwright 并发任务工作台
 
 Windows / WPF 桌面项目。点击 **开始** 后，后台生产者持续获取任务，通过 `Channel<TaskItem>` 有界队列分发给多个异步消费者；点击 **停止** 取消在途请求和待执行工作，界面保持响应。
 
 ## 技术栈与界面
 
-桌面层现采用 **Prism MVVM + DryIoc DI/IoC + WPF-UI + Serilog**，不是仅添加包引用。以下版本已从 NuGet 官方源核实为本次查询时的最新稳定版，并固定在 [桌面项目](<src/AutoMan.Desktop/AutoMan.Desktop.csproj>)：
+桌面层采用 **Prism MVVM + DryIoc + MaterialDesignThemes + WPF-UI + Serilog**，依赖版本固定在 [桌面项目](<src/AutoMan.Desktop/AutoMan.Desktop.csproj>)。五个页面共用 [科技蓝主题](<src/AutoMan.Desktop/App.xaml>)。
 
 | 依赖 | 固定版本 | 实际用途 |
 | --- | --- | --- |
+| Microsoft.Playwright | 1.65.2 | Chromium 启动、上下文隔离、页面流程和诊断 |
 | Prism.DryIoc | 9.0.537 | PrismApplication 启动、DryIoc 注册/构造注入、BindableBase、DelegateCommand |
-| WPF-UI | 4.3.0 | FluentWindow / TitleBar、Card、Button、ToggleSwitch、TextBox、PasswordBox、SymbolIcon 与浅色资源 |
+| MaterialDesignThemes | 5.4.0 | Material Design 3 浅色主题、按钮、输入框、开关、滚动条和 PackIcon 图标 |
+| WPF-UI | 4.3.0 | FluentWindow 窗口与 TitleBar 标题栏 |
 | Serilog | 4.4.1 | 结构化运行、故障和配置日志 |
 | Serilog.Sinks.File | 7.0.0 | JSON Lines 按天及大小滚动落盘 |
 | Serilog.Sinks.Async | 2.1.0 | 异步日志写入，减少界面与消费者等待 |
 
-顶部导航可切换工作台和设置。**工作台**展示会话任务总数、成功与失败数，以及最近 60 秒的吞吐趋势。下方可查看活动日志和并发、队列占用，并调整实时参数。**设置页**管理任务来源、并发调度和请求参数。切换页面时任务持续运行。吞吐为本次会话平均完成父任务数/秒（成功 + 失败），成功率按已完成父任务计算，UV 单独计数。
+| 页面 | 主要操作 |
+| --- | --- |
+| 工作台 | 启停队列、调整实时参数、查看最近 60 秒的吞吐趋势、父任务和 UV 统计。配置结果接口后，回传成功与失败单独计数 |
+| [浏览器监控](artifacts/monitor-preview.png) | 查看每次本地执行的消费者、任务 ID、UV、耗时、阶段、站点、浏览器版本、清理结果。可搜索、仅看运行中、单独停止、打开截图或诊断目录 |
+| [调试中心](artifacts/debug-preview.png) | 用网址或任务 JSON 单次执行，打开空白页、保持窗口、手动截图，查看网络、控制台、错误、步骤与结果 |
+| [运行日志](artifacts/logs-preview.png) | 按级别和关键词筛选最近 1,000 条活动，暂停显示、复制选中行、导出筛选结果。暂停不影响执行和文件记录 |
+| [设置](artifacts/browser-preview.png) | 管理任务与接口、并发、浏览器内核、设备、超时、文件保留及浏览器配置导入导出 |
 
-![运行中的 Fluent 工作台](<artifacts/ui-preview.png>)
+切页时任务持续运行。工作台的平均吞吐按每秒完成的父任务数计算，包含成功与失败。成功率使用已完成父任务作分母。浏览器监控的一条记录对应一次 UV 或调试，包含等待启动的时间。
+
+![运行中的科技蓝工作台](<artifacts/ui-preview.png>)
 
 Prism 9 采用 Community / Commercial 许可；商业交付前请根据团队规模、营收及融资条件核对 [Prism 官方许可](https://prismlibrary.com/)。
 
@@ -32,6 +42,56 @@ dotnet run --project src/AutoMan.Desktop -c Release
 也可以用 Visual Studio 打开 [AutoMan.sln](<AutoMan.sln>)，将桌面项目设为启动项目。当前已生成可直接运行的 [AutoMan.exe](<artifacts/app/AutoMan.exe>)，请保留同目录的依赖文件；也可下载并完整解压 [桌面运行包](<artifacts/AutoMan-desktop.zip>) 后启动。该包为框架依赖版本，目标电脑需要 .NET 10 Desktop Runtime。
 
 首次启动默认使用 **演示模式**，无需接口即可点击开始。运行时仅锁定**演示模式、消费者数量和队列容量**，其他配置可以热更新；停止后可调整调度结构，每次重新开始会新建会话与统计。
+
+## 先跑一次 Playwright
+
+1. 在 **设置 → 浏览器** 点击“扫描本机”，选择 Chromium、Chrome 或 Edge，也可填写浏览器程序的绝对路径。点击“校验并保存”。留空使用当前 Playwright 安装的默认内核，需要在本机备好对应版本。发布包内含驱动，不含 Chromium 本体。
+2. 打开 **调试中心 → 载入示例 → 执行一次**。内置表单由调试上下文直接提供，可以离线运行。浏览器会填写名称、点击预览、断言文本并读出 `AutoMan`。改为自己的完整 HTTP 或 HTTPS 网址即可测试导航。
+3. 默认保持页面打开，可手动截图或到监控页查看本次执行。点击调试页“停止”或监控页“停止本次执行”会释放本次会话。取消“保持打开”后，流程结束即关闭。空白页始终保持打开。
+4. 调试与队列共用浏览器设置和启动名额。调试只执行一次，不领取队列任务、不调用 IP 或设备接口、不回传队列结果。切换到无头模式时仍可截图。部分定制 Chromium 125 不提供控制台事件，此时可使用网络、页面步骤和截图，或切换到标准内核验证控制台。
+
+队列模式由已有的配置决定，底部状态栏显示当前选择。
+
+| 演示模式 | `ExecuteUrl` | 点击工作台“开始”后的行为 |
+| --- | --- | --- |
+| 开 | 任意 | 使用内置模拟任务 |
+| 关 | 留空 | 从 `FetchUrl` 领取任务，由本机 Playwright 执行 |
+| 关 | 已配置 | 从 `FetchUrl` 领取任务，向远程执行接口发送 POST |
+
+### 页面步骤
+
+调试输入既支持下列对象，也支持带 `payload` 的任务。正式队列的页面字段放在任务负载中。`https://automan.invalid/form` 仅在调试中心映射到内置表单，队列请使用实际可访问的测试站点。
+
+```json
+{
+  "url": "https://automan.invalid/form",
+  "steps": [
+    { "action": "fill", "selector": "#name", "value": "AutoMan" },
+    { "action": "click", "selector": "#preview" },
+    { "action": "assertText", "selector": "#result", "value": "AutoMan", "timeoutMs": 3000 },
+    { "action": "text", "selector": "#result" }
+  ]
+}
+```
+
+| `action` | 参数与完成条件 |
+| --- | --- |
+| `wait`、`assertVisible` | 等待 `selector` 对应元素可见。断言超时会标记为断言失败 |
+| `fill`、`click` | 向 `selector` 填写 `value` 字符串，或点击元素 |
+| `text`、`assertText` | 读取元素文本到调试结果，或等待可见元素的文本包含 `value` |
+| `assertUrl`、`back` | 等待网址包含指定的 `value`，或返回上一页 |
+| `popup`、`closePage` | 点击 `selector` 并切到新页，或关闭新页回到原页 |
+| `download` | 点击 `selector` 并等待下载事件，文件不落盘 |
+
+每步可设 `timeoutMs`，元素操作可加 `"frame": "#my-iframe"`。单次最多 100 步，执行前校验全部步骤。保留只含 `url` 和可选 `sleep` 的旧任务。仅接受表中定义的动作。扩展工作流可实现 [IPageWorkflow](src/AutoMan.Desktop/Workflows/IPageWorkflow.cs) 并在 [ChromiumTaskExecution.CreateWorkflow](src/AutoMan.Desktop/Services/ChromiumTaskExecution.cs) 中按任务类型选择。
+
+### 并发、资源与诊断
+
+- 消费者数量限制队列同时执行的父任务数。“同时启动数”限制同时创建的浏览器进程数，默认 2，可运行中调整。CPU 连续 5 次采样达到 97% 或可用内存低于配置值时暂停本地领取与新浏览器启动，恢复后自动继续。最低可用内存默认 512 MB，设为 0 可关闭内存限制。
+- 浏览器启动、导航、单步和整次执行默认分别为 30、30、10、120 秒。整次执行包括等待启动与页面停留，调试成功后等待人工关闭不受此时限影响。接口请求使用独立的 HTTP 超时。
+- 浏览器参数在父任务开始时读取，保存后用于新任务。用户覆盖保存在 `%LOCALAPPDATA%\AutoMan\browser-settings.json`，可用 `AUTOMAN_DATA_DIR` 指定独立数据目录。导入 JSON 先生成草稿，核对后再保存。导出只含浏览器参数和内核路径。
+- 每个 UV 使用独立上下文。监控页停止单个队列 UV 时，该 UV 计入失败，其余 UV 继续。父任务按原规则汇总回传。停止整个队列时，中断的父任务不生成完成回调。
+- 监控页显示活动会话和最近 300 条历史记录。`diagnostics` 目录按日保存执行摘要、PNG 和可选 Trace ZIP，默认保留 7 天。历史记录保留主机名，省略网址参数、任务正文与页面内容。失败截图默认开启，Trace 默认关闭。两者可能记录页面与请求中的敏感信息，分享前请检查文件。应用仅清理符合自身命名规则的过期诊断文件。
 
 ## 实时配置与独立设置页
 
@@ -176,6 +236,8 @@ UV 数量来自**每个返回任务本身**，不是全局固定次数：
 
 辅助接口支持任意 JSON（对象、数组、字符串、数值等），非 JSON 正文作为字符串保留。每个 UV 按 IP → 设备顺序 GET；辅助接口失败会使该次 UV 失败，其余 UV 继续，父任务最终记失败并按原配置回调。演示模式不访问辅助 HTTP 接口。
 
+将 `/api/getdev.php?count=1&type=android` 配置为设备接口时，程序取每条任务 `client` 中第一个 `|` 前的代码来设置请求的 `type`。`1|` 使用 `android`，`4|` 使用 `ios`。`count` 和其他参数保留。未识别或缺失的 `client` 会跳过该接口，任务继续执行。设备响应通过 `task.Context.Device` 读取。
+
 配置辅助接口、倍率不为 1 或任务有多个 UV 时，执行请求额外包含 `context`；`id/type/payload` 保持不变。多 UV 还携带归一化后的根 `uv` 以及 `context.uvIndex/uvCount`；单 UV 不添加这两个 context 字段。默认单 UV 未配置且倍率为 1 时省略 `context`，兼容旧服务：
 
 ```json
@@ -192,7 +254,7 @@ UV 数量来自**每个返回任务本身**，不是全局固定次数：
 }
 ```
 
-辅助结果通过 `task.Context` 交给 HTTP 执行服务或本地处理器。桌面 Playwright 开启代理模式时，会用当次 UV 的 IP 接口结果启动带代理的 Chromium。
+辅助结果通过 `task.Context` 交给 HTTP 执行服务或本地处理器。开启代理模式时，程序按 IP 接口 URL 适配当次 UV 的响应，并将统一的代理信息写入 `task.Context.Ip`。桌面 Playwright 使用该代理启动 Chromium。
 
 ### 结果回调请求
 
@@ -260,15 +322,15 @@ dotnet run --project samples/AutoMan.SampleApi -- --urls http://127.0.0.1:5187 -
 
 ## 自定义本地消费逻辑
 
-正式桌面模式未配置 `ExecuteUrl` 时用 Playwright 执行网页任务。要修改页面操作和成功条件，请编辑 `src/AutoMan.Desktop/Services/ChromiumTaskExecution.cs` 的 `ExecuteAsync`。页面以 HTTP 2xx 响应打开并触发 `DOMContentLoaded` 后，按任务的 `sleep` 停留，再完成本次 UV。每路消费者复用自己的 Playwright 驱动，每次 UV 使用独立的浏览器 Context。关闭代理模式时，每条父任务启动一个 Chromium。配置了 `ExecuteUrl` 的桌面会话走 HTTP 执行。
+页面以 HTTP 2xx 响应打开并触发 `DOMContentLoaded` 后，先执行配置的加载等待和任务的 `steps`，再按 `sleep` 停留。每路消费者复用自己的 Playwright 驱动，直连时同一父任务可以复用 Chromium 进程，每个 UV 创建独立上下文。发生失败或单独停止时释放当前浏览器，后续 UV 可重建浏览器。
 
 `sleep` 支持数字 `18`、字符串 `"18"` 或区间 `"18-22"`，单位为整秒。每次 UV 从区间两端之间随机取一个包含端点的整数。省略、空值和空字符串按 0 秒处理，格式错误时该次 UV 记失败。停止任务可以取消停留。
 
-桌面程序通过 `appsettings.json` 里的 `Application.ChromiumExecutablePath` 使用指定的 `chrome.exe`。修改路径后重新启动应用。
+部署默认内核由 `appsettings.json` 的 `Application.ChromiumExecutablePath` 指定。使用“设置 → 浏览器”保存的用户选择优先于该路径，保存后无需重启。
 
 在 `ChromiumTaskExecution.cs` 的 `ConfigureBrowserLaunch` 中设置 `options.Args` 等进程启动参数。Chromium 首次启动或恢复重启时调用该方法，使用当次 UV 的数据。每次 UV 创建新 Context 前调用 `ConfigureBrowserContext`，可以设置 `HasTouch`（默认开启）、视口或代理。两个方法都能读取 `task.Payload`（任务数据）、`task.Context?.Device`（设备接口结果）和 `task.Context?.Ip`（IP 接口结果）。
 
-主页的 **代理模式** 和 **隐藏模式** 默认关闭，修改保存后从下一条父任务生效。代理模式使用设置页的 IP 接口，每次 UV 单独启动 Chromium 并使用该次返回的代理。支持代理 URL、`主机:端口` 或 `{"ip":"192.0.2.10","port":8080}`，也支持 `data` 包装。IP 接口没有提供可用的代理时，该次 UV 记失败。隐藏模式以无头方式启动 Chromium。
+主页的 **代理模式** 和 **隐藏模式** 默认关闭，修改保存后从下一条父任务生效。代理模式使用设置页的 IP 接口，每次 UV 单独启动 Chromium 并使用该次返回的代理。任务统一读取 `task.Context.Ip.server` 及可选认证字段。若供应商使用自定义响应结构，可为其 URL 增加适配规则。IP 接口没有提供可用的代理时，该次 UV 记失败。隐藏模式以无头方式启动 Chromium。[代理适配规则及示例](src/AutoMan.Core/ProxyManagement/README.md)
 
 如果希望直接在客户端执行其他 C# 业务，可实现 `ITaskProcessor`，再替换容器中的 `ITaskRunnerFactory`。构造注入业务处理器（此示例中的处理器实例由各消费者共享）：
 
@@ -349,7 +411,7 @@ PrismApplication → DryIoc 单例
 ```
 
 - [容器与日志启动](<src/AutoMan.Desktop/App.xaml.cs>)：注册单例服务、UI Dispatcher、ViewModel、窗口；窗口和依赖均由 DryIoc 解析。
-- [桌面界面](<src/AutoMan.Desktop/MainWindow.xaml>)：导航、主页实时配置、指标与虚拟化日志。
+- [主窗口](<src/AutoMan.Desktop/MainWindow.xaml>)负责导航、运行控制和虚拟化日志，工作台包含[任务概览与吞吐图](<src/AutoMan.Desktop/Views/OverviewView.xaml>)和[实时参数](<src/AutoMan.Desktop/Views/TaskParametersView.xaml>)。
 - [设置页](<src/AutoMan.Desktop/Views/SettingsView.xaml>) / [设置 VM](<src/AutoMan.Desktop/SettingsViewModel.cs>)：独立草稿、400ms 自动应用、内联校验；当前只展示任务获取、IP 与设备接口等保留项。
 - [共享配置](<src/AutoMan.Desktop/Configuration/ApplicationSettings.cs>) / [Prism 事件](<src/AutoMan.Desktop/Configuration/SettingsChangedEvent.cs>)：保存事务、调度锁定与主页通知。
 - [动态配置存储](<src/AutoMan.Core/RuntimeOptionsStore.cs>)：原子版本/配置/更新信号、防御副本；调用者须维持当前调度模式所需必填接口约束。
@@ -358,7 +420,7 @@ PrismApplication → DryIoc 单例
 - [引擎工厂](<src/AutoMan.Desktop/Services/TaskRunnerFactory.cs>)：隔离引擎创建与替换扩展点。
 - [设置服务](<src/AutoMan.Desktop/Services/JsonSettingsService.cs>)：应用/用户分层加载、旧配置迁移、最小覆盖保存、白名单 DTO 与临时文件替换，排除 Token。
 - [分层配置测试](<tests/AutoMan.Desktop.Tests/LayeredSettingsTests.cs>)：覆盖优先级、默认值继承、独立日志设置、迁移、损坏回退和保存失败事务。
-- [窗口代码](<src/AutoMan.Desktop/MainWindow.xaml.cs>)：日志跟随滚动、主题与异步关闭桥接，保留空闲关闭的重入保护。
+- [窗口代码](<src/AutoMan.Desktop/MainWindow.xaml.cs>)处理日志跟随滚动与异步关闭，保留空闲关闭的重入保护。
 - [核心引擎](<src/AutoMan.Core/TaskRunner.cs>)：生产者、有界队列、并发消费者、超时和回调。
 - [运行配置](<src/AutoMan.Core/RunnerOptions.cs>)：配置定义与校验。
 - [任务模型](<src/AutoMan.Core/Models.cs>)：任务、结果及统计快照。
@@ -393,6 +455,11 @@ dotnet run --project tests/AutoMan.Core.Tests -c Release
 # 桌面服务测试：设置事务/事件/冻结/去抖、脱敏、会话生命周期与竞争
 dotnet run --project tests/AutoMan.Desktop.Tests -c Release
 
+# 在当前 PowerShell 会话中选用已安装的 Chromium，加跑真实浏览器回归
+$env:AUTOMAN_TEST_CHROMIUM = (Get-Content src/AutoMan.Desktop/appsettings.json -Raw | ConvertFrom-Json).Application.ChromiumExecutablePath
+dotnet run --project tests/AutoMan.Desktop.Tests -c Release
+Remove-Item Env:AUTOMAN_TEST_CHROMIUM
+
 # 桌面交互：隔离配置、无效输入、开始/停止/重启/关闭、Serilog 落盘与刷新
 powershell -ExecutionPolicy Bypass -File tests/desktop-smoke.ps1 -CapturePreview
 
@@ -420,7 +487,16 @@ dotnet publish src/AutoMan.Desktop -c Release --self-contained false -o artifact
 dotnet publish src/AutoMan.Desktop -c Release -r win-x64 --self-contained true -o artifacts/publish/win-x64
 ```
 
-当前分层配置功能仅更新源码并在开发机直接构建测试，按要求不重新发布或打包。Release 构建 **0 警告 / 0 错误**，**41/41 核心测试、18/18 桌面服务测试**通过。新增任务响应信封的数字 ID、扁平字段完整保留、Payload 生命周期、UV 父任务计数、空列表、旧格式兼容，以及 42 种非法响应的原子拒绝与恢复测试。补充 `success:false + data:[]` 的正常空任务轮询、间隔、计数保留、自动恢复及失败退避重置测试。补充无 `ExecuteUrl` 的正式模式加载/保存/重启/启动、最小获取链路、多 UV 准备与间隔取消测试；真实桌面无执行地址回归通过 40 次资源准备与可选回调，未发执行 POST；旧显式执行地址链路仍为 40 任务 / 36 成功 / 4 失败。新增验证应用默认值与用户覆盖优先级、最小差异保存、恢复默认值、原应用文件字节不变、旧配置迁移、Token 排除、无效配置独立回退、应用日志参数校验，以及保存失败不发布版本/事件。
+### Playwright 工作台验证
+
+Release 构建通过，核心测试 46 项通过。桌面测试包含 25 项基础测试与 2 项真实浏览器测试，分别用本机定制 Chromium 125 和标准 Playwright Chromium 验证。定制内核在本次测试中没有返回控制台消息，测试会打印警告并检查界面提示。标准内核同时验证了控制台脱敏。
+
+桌面联调覆盖 4 条本地 Chromium 任务与 4 次回调、调试中心内置表单、手动截图、监控页独立停止、历史重载、远程 API 的 40 次回调和热更新。多 UV 测试覆盖 10 个父任务、30 次 UV。另行验证单独停止一个 UV 后，后续 UV 继续运行，父任务按失败汇总。
+
+<details>
+<summary>此前版本的分层配置与 HTTP 回归记录</summary>
+
+分层配置版本在开发机直接构建测试。Release 构建 **0 警告 / 0 错误**，**41/41 核心测试、18/18 桌面服务测试**通过。新增任务响应信封的数字 ID、扁平字段完整保留、Payload 生命周期、UV 父任务计数、空列表、旧格式兼容，以及 42 种非法响应的原子拒绝与恢复测试。补充 `success:false + data:[]` 的正常空任务轮询、间隔、计数保留、自动恢复及失败退避重置测试。补充无 `ExecuteUrl` 的正式模式加载/保存/重启/启动、最小获取链路、多 UV 准备与间隔取消测试；真实桌面无执行地址回归通过 40 次资源准备与可选回调，未发执行 POST；旧显式执行地址链路仍为 40 任务 / 36 成功 / 4 失败。新增验证应用默认值与用户覆盖优先级、最小差异保存、恢复默认值、原应用文件字节不变、旧配置迁移、Token 排除、无效配置独立回退、应用日志参数校验，以及保存失败不发布版本/事件。
 
 开发版真实桌面测试已通过修改后的独立用户文件保存、应用文件哈希不变、运行中名称更新、页面切换保留与关闭重开恢复；本页预览已更新。真实 HTTP 热更新重新通过 **4 路消费者、40 次回调 / 36 成功 / 4 失败、同一会话**；多 UV 回归重新通过 **10 父任务 / 30 UV、父任务 9 成功 / 1 失败、UV 27 成功 / 3 失败**，导航使用显式 Invoke。证据：[热更新结果](<artifacts/test-data/live-desktop-63ef15e84a5d4e63b7acaa3a7b1ca277/run-summary.json>)、[多 UV 结果](<artifacts/test-data/uv-desktop-3334562f60604c56976ba5f5b9e98feb/run-summary.json>)。
 
@@ -431,5 +507,7 @@ dotnet publish src/AutoMan.Desktop -c Release -r win-x64 --self-contained true -
 新增多 UV 联调在开发产物与最终发布目录均验证 **10 个父任务 / 30 次 UV**，父任务 **9 成功 / 1 失败**、UV **27 成功 / 3 失败**；IP 和设备请求各30次，每个父任务只有一次汇总回调，最大并发2、同一Session、桌面退出码0。主页热更新后持久配置为获取60ms、UV80ms。完整联调以显式 `-UseInvokeNavigation` 执行，六次导航均验证实际页可见性；另有四次真实鼠标文字区域点击成功证据，后续重复鼠标测试出现前台窗口激活异常，未宣称完整三轮鼠标测试通过。
 
 联调脚本通过 `--LiveTestHold true` 显式启用样例测试 gate，完成 UI 修改后调用 `/testing/release` 放行；日常样例不启用 gate。脚本使用独立端口、独立数据目录，只清理自身启动的进程。测试证据保存在各自的 `artifacts/test-data` 子目录，未打入运行包。
+
+</details>
 
 发布目录中运行 `AutoMan.exe`。项目没有添加自动提交或推送操作。

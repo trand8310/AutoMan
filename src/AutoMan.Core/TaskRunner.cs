@@ -3,6 +3,8 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading.Channels;
+using AutoMan.Core.DeviceManagement;
+using AutoMan.Core.ProxyManagement;
 
 namespace AutoMan.Core;
 
@@ -13,9 +15,13 @@ public sealed class TaskRunner : IAsyncDisposable
     private readonly RunnerOptions _options;
     private readonly RuntimeOptionsStore _runtimeOptions;
     private readonly HttpClient _http;
+    private readonly ProxyResponseAdapters _proxyAdapters;
+    private readonly IpLookupService _ipLookup;
+    private readonly bool _ownsIpLookup;
     private readonly bool _ownsHttp;
     private readonly ITaskProcessor? _processor;
     private readonly Func<int, ITaskProcessorWorker>? _createWorker;
+    private readonly Func<CancellationToken, Task>? _beforeFetch;
     private readonly Channel<TaskItem> _queue;
     private readonly object _statsGate = new();
     private readonly object _lifecycleGate = new();
@@ -24,16 +30,22 @@ public sealed class TaskRunner : IAsyncDisposable
     private Task? _runTask;
     private Task? _disposeTask;
     private bool _disposed;
-    private long _fetched, _succeeded, _failed, _uvSucceeded, _uvFailed;
+    private long _fetched, _succeeded, _failed, _uvSucceeded, _uvFailed, _reported, _reportFailed;
+    private ProxyEndpoint? _latestProxy;
+    private ProxyIpDetails? _latestIpDetails;
     private int _queued, _active, _uvActive;
     private string _state = "Idle";
 
     public TaskRunner(RunnerOptions options, HttpClient? httpClient = null, ITaskProcessor? processor = null,
-        RuntimeOptionsStore? runtimeOptions = null, Func<int, ITaskProcessorWorker>? createWorker = null)
+        RuntimeOptionsStore? runtimeOptions = null, Func<int, ITaskProcessorWorker>? createWorker = null,
+        ProxyResponseAdapters? proxyAdapters = null, IpLookupService? ipLookup = null,
+        Func<CancellationToken, Task>? beforeFetch = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         _processor = processor;
         _createWorker = createWorker;
+        _beforeFetch = beforeFetch;
+        _proxyAdapters = proxyAdapters ?? ProxyResponseAdapters.Default;
         _options = options.Copy();
         _options.Validate();
         _runtimeOptions = runtimeOptions ?? new RuntimeOptionsStore(_options);
@@ -42,6 +54,8 @@ public sealed class TaskRunner : IAsyncDisposable
         initial.Validate();
         _ownsHttp = httpClient is null;
         _http = httpClient ?? new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
+        _ownsIpLookup = ipLookup is null;
+        _ipLookup = ipLookup ?? new IpLookupService();
         _queue = Channel.CreateBounded<TaskItem>(new BoundedChannelOptions(_options.QueueCapacity)
         {
             FullMode = BoundedChannelFullMode.Wait,
@@ -106,6 +120,7 @@ public sealed class TaskRunner : IAsyncDisposable
         while (true)
         {
             token.ThrowIfCancellationRequested();
+            if (_beforeFetch != null) await _beforeFetch(token).ConfigureAwait(false);
             var snapshot = _runtimeOptions.Capture();
             var options = snapshot.Options;
             IReadOnlyList<TaskItem> items;
@@ -270,7 +285,9 @@ public sealed class TaskRunner : IAsyncDisposable
             if (!valid || count is < 1 or > 100_000) throw new JsonException("UV must be an integer between 1 and 100000.");
             uv = count;
         }
-        return new TaskItem(id, type ?? "", payload) { Uv = uv };
+        if (!TryProperty(element, "client", out var client))
+            TryProperty(payload, "client", out client);
+        return new TaskItem(id, type ?? "", payload) { Uv = uv, DeviceType = DeviceRequest.ReadType(client) };
     }
 
     private static bool TryProperty(JsonElement element, string name, out JsonElement value)
@@ -303,6 +320,7 @@ public sealed class TaskRunner : IAsyncDisposable
                 try
                 {
                     var uvCount = item.Uv ?? 1;
+                    var deviceUri = _options.DemoMode ? null : DeviceRequest.ResolveUri(options.DeviceUrl, item.DeviceType);
                     var uvSucceeded = 0;
                     var uvFailed = 0;
                     string? error = null;
@@ -322,15 +340,16 @@ public sealed class TaskRunner : IAsyncDisposable
                                 // Endpoints/auth/timeouts stay fixed for the entire parent. Only
                                 // pacing and multiplier read current runtime configuration.
                                 JsonElement? ip = null, device = null;
+                                ProxyIpDetails? ipDetails = null;
                                 if (!_options.DemoMode)
                                 {
-                                    if (!string.IsNullOrEmpty(options.IpUrl)) ip = await GetContextAsync(options.IpUrl, options, token).ConfigureAwait(false);
-                                    if (!string.IsNullOrEmpty(options.DeviceUrl)) device = await GetContextAsync(options.DeviceUrl, options, token).ConfigureAwait(false);
+                                    (ip, ipDetails) = await GetIpContextAsync(options, token).ConfigureAwait(false);
+                                    if (deviceUri is not null) device = await GetContextAsync(deviceUri, options, token).ConfigureAwait(false);
                                 }
                                 var multiplier = _runtimeOptions.Current.Multiplier;
-                                var execution = item with { Context = uvCount > 1 || !string.IsNullOrEmpty(options.IpUrl) || !string.IsNullOrEmpty(options.DeviceUrl) || multiplier != 1
+                                var execution = item with { Context = uvCount > 1 || ipDetails is not null || !string.IsNullOrEmpty(options.IpUrl) || !string.IsNullOrEmpty(options.DeviceUrl) || multiplier != 1
                                     ? new TaskExecutionContext(multiplier, ip, device, snapshot.Version)
-                                    { UvIndex = uvCount > 1 ? uvIndex : null, UvCount = uvCount > 1 ? uvCount : null } : null };
+                                    { IpDetails = ipDetails, UvIndex = uvCount > 1 ? uvIndex : null, UvCount = uvCount > 1 ? uvCount : null } : null };
                                 if (processor is not null) await processor.ProcessAsync(execution, token).ConfigureAwait(false);
                                 else if (_options.DemoMode) await Task.Delay(1000, token).ConfigureAwait(false);
                                 // Legacy HTTP execution is optional; resource preparation still completes each UV.
@@ -378,9 +397,14 @@ public sealed class TaskRunner : IAsyncDisposable
                                 UvSucceeded = uvCount > 1 ? uvSucceeded : null,
                                 UvFailed = uvCount > 1 ? uvFailed : null
                             }, options, token).ConfigureAwait(false);
+                            lock (_statsGate) _reported++;
                         }
                         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
-                        catch (Exception ex) { WriteLog($"Result reporting failed: consumer={consumerId}, error={ex.GetType().Name}."); }
+                        catch (Exception ex)
+                        {
+                            lock (_statsGate) _reportFailed++;
+                            WriteLog($"Result reporting failed: consumer={consumerId}, error={ex.GetType().Name}.");
+                        }
                     }
                 }
                 finally
@@ -418,19 +442,74 @@ public sealed class TaskRunner : IAsyncDisposable
         return timeout;
     }
 
-    private async Task<JsonElement> GetContextAsync(string url, RunnerOptions options, CancellationToken token)
+    private async Task<(JsonElement? Ip, ProxyIpDetails? Details)> GetIpContextAsync(RunnerOptions options, CancellationToken token)
     {
-        using var request = CreateRequest(HttpMethod.Get, url, options);
-        using var timeout = CreateTimeout(options, token);
-        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
-        var text = await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false);
+        ProxyEndpoint? proxy = null;
+        JsonElement? ip = null;
+        if (!string.IsNullOrEmpty(options.IpUrl))
+        {
+            if (options.ProxyMode)
+            {
+                var uri = new Uri(options.IpUrl);
+                var requestUri = _proxyAdapters.GetRequestUri(uri, options.ProxyRealIp, options.ProxyIpDetails);
+                var response = await GetContextResponseAsync(requestUri, options, token).ConfigureAwait(false);
+                proxy = _proxyAdapters.Parse(uri, response, options.ProxyRealIp, options.ProxyIpDetails);
+            }
+            else ip = await GetContextAsync(new Uri(options.IpUrl), options, token).ConfigureAwait(false);
+        }
+
+        var resolveRealIp = options.ProxyRealIp && proxy is { RealIp: null };
+        ProxyIpDetails? details = proxy?.Details;
+        if (options.ProxyIpDetails || resolveRealIp)
+        {
+            var lookup = await _ipLookup.LookupAsync(proxy, options.ProxyIpDetails,
+                TimeSpan.FromSeconds(options.RequestTimeoutSeconds), token).ConfigureAwait(false);
+            if (options.ProxyIpDetails && lookup is not null)
+                details = lookup with
+                {
+                    Network = lookup.Network ?? details?.Network,
+                    ExpiresAt = details?.ExpiresAt
+                };
+            if (resolveRealIp && lookup?.Ip is { } address)
+                proxy = proxy! with { RealIp = address };
+        }
+
+        if (proxy is not null)
+        {
+            proxy = proxy with { Details = details };
+            ip = JsonSerializer.SerializeToElement(proxy, JsonOptions);
+        }
+
+        if (options.ProxyIpDetails || proxy is not null && options.ProxyRealIp)
+        {
+            lock (_statsGate)
+            {
+                _latestProxy = proxy is null ? null : proxy with { Username = null, Password = null };
+                _latestIpDetails = details;
+            }
+            Publish();
+        }
+        return (ip, details);
+    }
+
+    private async Task<JsonElement> GetContextAsync(Uri uri, RunnerOptions options, CancellationToken token)
+    {
+        var text = await GetContextResponseAsync(uri, options, token).ConfigureAwait(false);
         try
         {
             using var document = JsonDocument.Parse(text);
             return document.RootElement.Clone();
         }
         catch (JsonException) { return JsonSerializer.SerializeToElement(text); }
+    }
+
+    private async Task<string> GetContextResponseAsync(Uri uri, RunnerOptions options, CancellationToken token)
+    {
+        using var request = CreateRequest(HttpMethod.Get, uri.AbsoluteUri, options);
+        using var timeout = CreateTimeout(options, token);
+        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false);
     }
 
     private static double FetchDelay(RunnerOptions options, int failures, bool empty) => failures > 0
@@ -471,7 +550,11 @@ public sealed class TaskRunner : IAsyncDisposable
     private RunnerSnapshot Snapshot()
     {
         lock (_statsGate) return new(_fetched, _succeeded, _failed, _queued, _active, _state)
-        { UvSucceeded = _uvSucceeded, UvFailed = _uvFailed, UvActive = _uvActive };
+        {
+            UvSucceeded = _uvSucceeded, UvFailed = _uvFailed, UvActive = _uvActive,
+            Reported = _reported, ReportFailed = _reportFailed,
+            LatestProxy = _latestProxy, LatestIpDetails = _latestIpDetails
+        };
     }
 
     private void SetState(string state)
@@ -524,6 +607,7 @@ public sealed class TaskRunner : IAsyncDisposable
         finally
         {
             if (_ownsHttp) _http.Dispose();
+            if (_ownsIpLookup) _ipLookup.Dispose();
             _stop.Dispose();
         }
     }

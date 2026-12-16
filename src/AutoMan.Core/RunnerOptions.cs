@@ -4,6 +4,8 @@ public sealed class RunnerOptions
 {
     public bool DemoMode { get; set; } = true;
     public bool ProxyMode { get; set; }
+    public bool ProxyRealIp { get; set; }
+    public bool ProxyIpDetails { get; set; }
     public bool HiddenMode { get; set; }
     public string FetchUrl { get; set; } = "";
     public string TaskName { get; set; } = "";

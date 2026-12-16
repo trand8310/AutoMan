@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using AutoMan.Core;
+using AutoMan.Desktop.Browser;
 using AutoMan.Desktop.Configuration;
 using AutoMan.Desktop.Services;
 using Prism.DryIoc;
@@ -44,12 +45,16 @@ public partial class App : PrismApplication
         containerRegistry.RegisterSingleton<SettingsViewModel>();
         containerRegistry.RegisterSingleton<IPlaywrightDriverFactory, PlaywrightDriverFactory>();
         containerRegistry.RegisterSingleton<ChromiumTaskExecution>();
+        containerRegistry.RegisterSingleton<BrowserSettingsStore>();
+        containerRegistry.RegisterSingleton<BrowserAdmission>();
+        containerRegistry.RegisterSingleton<BrowserRuntime>();
         containerRegistry.RegisterSingleton<PlaywrightTaskProcessor>();
+        containerRegistry.RegisterSingleton<IBrowserDebugService>(provider => provider.Resolve<PlaywrightTaskProcessor>());
         containerRegistry.RegisterSingleton<ITaskRunnerFactory, TaskRunnerFactory>();
         containerRegistry.RegisterSingleton<ITaskExecutionService, TaskExecutionService>();
         containerRegistry.RegisterSingleton<MainViewModel>();
         containerRegistry.RegisterSingleton<MainWindow>();
-        Log.Information("Application started with Prism DryIoc and WPF-UI");
+        Log.Information("Application started with Prism DryIoc, WPF-UI and MaterialDesignThemes");
     }
 
     protected override Window CreateShell() => Container.Resolve<MainWindow>();

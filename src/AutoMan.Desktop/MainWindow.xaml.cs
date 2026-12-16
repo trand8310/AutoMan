@@ -5,7 +5,6 @@ using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
-using Wpf.Ui.Appearance;
 using Wpf.Ui.Controls;
 
 namespace AutoMan.Desktop;
@@ -39,8 +38,6 @@ public partial class MainWindow : FluentWindow
 
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {
-        var accent = (SolidColorBrush)FindResource("AccentBrush");
-        ApplicationAccentColorManager.Apply(accent.Color, ApplicationTheme.Light);
         _logScroll = FindChild<ScrollViewer>(LogList);
     }
 
@@ -63,6 +60,7 @@ public partial class MainWindow : FluentWindow
         e.Cancel = true;
         if (_closing) return;
         _closing = true;
+        IsEnabled = false;
         await _viewModel.CloseAsync();
         _allowClose = true;
         // CloseAsync may complete synchronously when already idle. Queue Close so

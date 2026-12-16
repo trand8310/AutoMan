@@ -1,0 +1,273 @@
+<UserControl x:Class="AutoMan.Desktop.Browser.BrowserSettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
+             Foreground="{StaticResource InkBrush}">
+    <UserControl.Resources>
+        <Style x:Key="BrowserPanel" TargetType="Border" BasedOn="{StaticResource SurfacePanel}">
+            <Setter Property="Padding" Value="20,16" />
+        </Style>
+        <Style x:Key="BrowserHint" TargetType="TextBlock" BasedOn="{StaticResource SupportingText}">
+            <Setter Property="Margin" Value="0,10,0,0" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="BrowserTool" TargetType="Button" BasedOn="{StaticResource QuietButton}">
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Margin" Value="6,0,0,0" />
+        </Style>
+        <Style x:Key="ButtonIcon" TargetType="md:PackIcon">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Width" Value="16" />
+            <Setter Property="Height" Value="16" />
+            <Setter Property="Margin" Value="0,0,5,0" />
+        </Style>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <ScrollViewer AutomationProperties.AutomationId="BrowserSettingsScrollViewer"
+                      VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="16" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Border Style="{StaticResource BrowserPanel}">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,12">
+                            <Button DockPanel.Dock="Right" AutomationProperties.AutomationId="BrowserScanButton" AutomationProperties.Name="扫描内核"
+                                    Style="{StaticResource BrowserTool}" Command="{Binding ScanCommand}">
+                                <StackPanel Orientation="Horizontal">
+                                    <md:PackIcon Kind="Refresh" Style="{StaticResource ButtonIcon}" />
+                                    <TextBlock Text="扫描本机" />
+                                </StackPanel>
+                            </Button>
+                            <md:PackIcon DockPanel.Dock="Left" Kind="GoogleChrome" Style="{StaticResource SectionIcon}" />
+                            <TextBlock Text="浏览器内核" Style="{StaticResource SectionHeading}" />
+                        </DockPanel>
+                        <ComboBox AutomationProperties.AutomationId="BrowserInstallationCombo" AutomationProperties.Name="可用浏览器"
+                                  ItemsSource="{Binding Installations}" SelectedItem="{Binding SelectedInstallation, Mode=TwoWay}"
+                                  Style="{StaticResource MaterialDesignOutlinedComboBox}" Height="36" Padding="11,6"
+                                  FontFamily="{StaticResource BodyFont}" FontSize="13" Foreground="{StaticResource InkBrush}"
+                                  BorderBrush="{StaticResource InputStrokeBrush}" md:TextFieldAssist.TextFieldCornerRadius="7"
+                                  ToolTip="选择本机版本，或在下方填写路径">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Label}" ToolTip="{Binding Path}" TextTrimming="CharacterEllipsis" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <DockPanel Margin="0,10,0,0">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" AutomationProperties.AutomationId="BrowserBrowseButton"
+                                    AutomationProperties.Name="浏览内核路径" Click="BrowseClick" Margin="10,0,0,0" Height="36">
+                                <StackPanel Orientation="Horizontal">
+                                    <md:PackIcon Kind="FolderOpenOutline" Style="{StaticResource ButtonIcon}" />
+                                    <TextBlock Text="浏览" />
+                                </StackPanel>
+                            </Button>
+                            <TextBox Style="{StaticResource FieldInput}" AutomationProperties.AutomationId="BrowserExecutablePathInput"
+                                     AutomationProperties.Name="浏览器程序路径"
+                                     Text="{Binding ExecutablePath, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding ExecutablePath}" />
+                        </DockPanel>
+                        <TextBlock Text="选择已安装的 Chromium 内核。留空时由 Playwright 查找默认内核。"
+                                   Style="{StaticResource BrowserHint}" />
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="2" Style="{StaticResource BrowserPanel}">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,12">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource BrowserTool}" AutomationProperties.AutomationId="BrowserDesktopPreset"
+                                    Command="{Binding DesktopPresetCommand}" Content="桌面预设" ToolTip="1366 × 768，像素比 1，使用固定视口" />
+                            <Button DockPanel.Dock="Right" Style="{StaticResource BrowserTool}" AutomationProperties.AutomationId="BrowserMobilePreset"
+                                    Command="{Binding MobilePresetCommand}" Content="手机预设" ToolTip="412 × 915，像素比 2.625，使用固定视口" />
+                            <md:PackIcon DockPanel.Dock="Left" Kind="MonitorCellphone" Style="{StaticResource SectionIcon}" />
+                            <TextBlock Text="视口与设备" Style="{StaticResource SectionHeading}" />
+                        </DockPanel>
+                        <UniformGrid Columns="3">
+                            <StackPanel Margin="0,0,8,0">
+                                <TextBlock Text="视口宽度" Style="{StaticResource FieldLabel}" />
+                                <TextBox Style="{StaticResource FieldInput}" AutomationProperties.AutomationId="BrowserWidthInput"
+                                         AutomationProperties.Name="视口宽度" md:TextFieldAssist.SuffixText="px"
+                                         Text="{Binding Width, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Margin="4,0,4,0">
+                                <TextBlock Text="视口高度" Style="{StaticResource FieldLabel}" />
+                                <TextBox Style="{StaticResource FieldInput}" AutomationProperties.AutomationId="BrowserHeightInput"
+                                         AutomationProperties.Name="视口高度" md:TextFieldAssist.SuffixText="px"
+                                         Text="{Binding Height, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Margin="8,0,0,0">
+                                <TextBlock Text="设备像素比" Style="{StaticResource FieldLabel}" />
+                                <TextBox Style="{StaticResource FieldInput}" AutomationProperties.AutomationId="BrowserDeviceScaleFactorInput"
+                                         AutomationProperties.Name="设备像素比"
+                                         Text="{Binding DeviceScaleFactor, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                        </UniformGrid>
+                        <UniformGrid Columns="2" Margin="0,12,0,0">
+                            <DockPanel Margin="0,0,12,0">
+                                <ToggleButton DockPanel.Dock="Right" Style="{StaticResource WorkbenchSwitch}"
+                                              AutomationProperties.AutomationId="BrowserMobileToggle" AutomationProperties.Name="移动布局与触摸"
+                                              IsChecked="{Binding Mobile, Mode=TwoWay}" />
+                                <TextBlock Text="移动布局与触摸" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <DockPanel Margin="12,0,0,0">
+                                <ToggleButton DockPanel.Dock="Right" Style="{StaticResource WorkbenchSwitch}"
+                                              AutomationProperties.AutomationId="BrowserUseDeviceToggle" AutomationProperties.Name="优先用设备接口"
+                                              IsChecked="{Binding UseDevice, Mode=TwoWay}" />
+                                <TextBlock Text="优先用设备接口" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </UniformGrid>
+                        <TextBlock Text="优先使用设备接口时，缺失或无效的尺寸与像素比沿用上方设置。"
+                                   Style="{StaticResource BrowserHint}" />
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Row="2" Style="{StaticResource BrowserPanel}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                            <md:PackIcon Kind="TimerOutline" Style="{StaticResource SectionIcon}" />
+                            <TextBlock Text="并发与超时" Style="{StaticResource SectionHeading}" />
+                        </StackPanel>
+                        <UniformGrid Columns="2">
+                            <StackPanel Margin="0,0,8,0">
+                                <TextBlock Text="同时启动数" Style="{StaticResource FieldLabel}" />
+                                <TextBox Style="{StaticResource FieldInput}" AutomationProperties.AutomationId="BrowserLaunchConcurrencyInput"
+                                         AutomationProperties.Name="同时启动数" ToolTip="限制同时启动的浏览器数量。运行任务数由消费者数量决定。"
+                                         Text="{Binding LaunchConcurrency, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Margin="8,0,0,0">
+                                <TextBlock Text="单次执行时限" Style="{StaticResource FieldLabel}" />
+                                <TextBox Style="{StaticResource FieldInput}" AutomationProperties.AutomationId="BrowserExecutionTimeoutSecondsInput"
+                                         AutomationProperties.Name="单次执行时限" md:TextFieldAssist.SuffixText="秒"
+                                         Text="{Binding ExecutionTimeoutSeconds, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,10,8,0">
+                                <TextBlock Text="启动超时" Style="{StaticResource FieldLabel}" />
+                                <TextBox Style="{StaticResource FieldInput}" AutomationProperties.AutomationId="BrowserLaunchTimeoutSecondsInput"
+                                         AutomationProperties.Name="启动超时" md:TextFieldAssist.SuffixText="秒"
+                                         Text="{Binding LaunchTimeoutSeconds, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Margin="8,10,0,0">
+                                <TextBlock Text="导航超时" Style="{StaticResource FieldLabel}" />
+                                <TextBox Style="{StaticResource FieldInput}" AutomationProperties.AutomationId="BrowserNavigationTimeoutSecondsInput"
+                                         AutomationProperties.Name="导航超时" md:TextFieldAssist.SuffixText="秒"
+                                         Text="{Binding NavigationTimeoutSeconds, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,10,8,0">
+                                <TextBlock Text="单步超时" Style="{StaticResource FieldLabel}" />
+                                <TextBox Style="{StaticResource FieldInput}" AutomationProperties.AutomationId="BrowserActionTimeoutSecondsInput"
+                                         AutomationProperties.Name="单步超时" md:TextFieldAssist.SuffixText="秒"
+                                         Text="{Binding ActionTimeoutSeconds, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Margin="8,10,0,0">
+                                <TextBlock Text="加载后等待" Style="{StaticResource FieldLabel}" />
+                                <TextBox Style="{StaticResource FieldInput}" AutomationProperties.AutomationId="BrowserAfterLoadDelayMsInput"
+                                         AutomationProperties.Name="加载后等待" md:TextFieldAssist.SuffixText="ms"
+                                         Text="{Binding AfterLoadDelayMs, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                        </UniformGrid>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Row="2" Grid.Column="2" Style="{StaticResource BrowserPanel}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                            <md:PackIcon Kind="MonitorScreenshot" Style="{StaticResource SectionIcon}" />
+                            <TextBlock Text="运行与诊断" Style="{StaticResource SectionHeading}" />
+                        </StackPanel>
+                        <UniformGrid Columns="2">
+                            <StackPanel Margin="0,0,8,0">
+                                <TextBlock Text="最低可用内存" Style="{StaticResource FieldLabel}" />
+                                <TextBox Style="{StaticResource FieldInput}" AutomationProperties.AutomationId="BrowserMinAvailableMemoryMbInput"
+                                         AutomationProperties.Name="最低可用内存" md:TextFieldAssist.SuffixText="MB" ToolTip="低于阈值时等待资源恢复，填 0 关闭内存检查。"
+                                         Text="{Binding MinAvailableMemoryMb, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Margin="8,0,0,0">
+                                <TextBlock Text="诊断文件保留" Style="{StaticResource FieldLabel}" />
+                                <TextBox Style="{StaticResource FieldInput}" AutomationProperties.AutomationId="BrowserRetentionDaysInput"
+                                         AutomationProperties.Name="诊断文件保留" md:TextFieldAssist.SuffixText="天"
+                                         Text="{Binding RetentionDays, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                        </UniformGrid>
+                        <UniformGrid Columns="2" Margin="0,14,0,0">
+                            <DockPanel Margin="0,0,12,0" ToolTip="仅对有界面的浏览器生效。">
+                                <ToggleButton DockPanel.Dock="Right" Style="{StaticResource WorkbenchSwitch}"
+                                              AutomationProperties.AutomationId="BrowserTileWindowsToggle" AutomationProperties.Name="平铺窗口"
+                                              IsChecked="{Binding TileWindows, Mode=TwoWay}" />
+                                <TextBlock Text="平铺窗口" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <DockPanel Margin="12,0,0,0">
+                                <ToggleButton DockPanel.Dock="Right" Style="{StaticResource WorkbenchSwitch}"
+                                              AutomationProperties.AutomationId="BrowserCaptureOnFailureToggle" AutomationProperties.Name="失败时截图"
+                                              IsChecked="{Binding CaptureOnFailure, Mode=TwoWay}" />
+                                <TextBlock Text="失败时截图" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </UniformGrid>
+                        <Border Margin="0,14,0,0" Padding="12,10" Background="{StaticResource SubtleBrush}" CornerRadius="9">
+                            <StackPanel>
+                                <DockPanel Margin="0">
+                                    <ToggleButton DockPanel.Dock="Right" Style="{StaticResource WorkbenchSwitch}"
+                                                  AutomationProperties.AutomationId="BrowserRecordTraceToggle" AutomationProperties.Name="录制 Playwright Trace"
+                                                  IsChecked="{Binding RecordTrace, Mode=TwoWay}" />
+                                    <TextBlock Text="录制 Playwright Trace" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <TextBlock Text="跟踪文件和截图可能包含页面内容与敏感信息，请按需开启，分享前先检查。"
+                                           Style="{StaticResource BrowserHint}" Margin="0,4,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </ScrollViewer>
+
+        <Border Grid.Row="1" Style="{StaticResource SurfacePanel}" Margin="0,12,0,0" Padding="20,12">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                    <Button Style="{StaticResource BrowserTool}" Click="ImportClick" AutomationProperties.AutomationId="BrowserImportButton"
+                            Content="导入 JSON" ToolTip="导入浏览器配置到表单，保存后生效" />
+                    <Button Style="{StaticResource BrowserTool}" Click="ExportClick" AutomationProperties.AutomationId="BrowserExportButton"
+                            Content="导出 JSON" ToolTip="仅导出当前浏览器设置，包含内核路径" />
+                    <Button Style="{StaticResource BrowserTool}" Command="{Binding ResetCommand}" Content="恢复默认"
+                            AutomationProperties.AutomationId="BrowserResetButton" />
+                    <Button Style="{StaticResource BrowserTool}" Command="{Binding RestoreCommand}" Content="撤销修改"
+                            AutomationProperties.AutomationId="BrowserRestoreButton" />
+                    <Button Style="{StaticResource PrimaryCommandButton}" Command="{Binding SaveCommand}" Margin="12,0,0,0"
+                            AutomationProperties.AutomationId="BrowserSaveButton" AutomationProperties.Name="保存浏览器配置">
+                        <StackPanel Orientation="Horizontal">
+                            <md:PackIcon Kind="ContentSaveOutline" Style="{StaticResource ButtonIcon}" />
+                            <TextBlock Text="校验并保存" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding StatusText}" AutomationProperties.AutomationId="BrowserSettingsStatus"
+                               TextWrapping="Wrap" FontWeight="SemiBold" />
+                    <TextBlock Text="保存后用于下一个父任务或单次调试。" Style="{StaticResource BrowserHint}" Margin="0,3,0,0" />
+                    <TextBlock Text="{Binding ValidationMessage}" AutomationProperties.AutomationId="BrowserSettingsValidation"
+                               TextWrapping="Wrap" Foreground="{StaticResource ErrorBrush}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource BrowserHint}">
+                                <Setter Property="Margin" Value="0,4,0,0" />
+                                <Style.Triggers>
+                                    <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

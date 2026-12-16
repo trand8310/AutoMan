@@ -113,6 +113,7 @@ public sealed class ApplicationSettings : BindableBase
     private static bool Equivalent(RunnerOptions left, RunnerOptions right) =>
         left.DemoMode == right.DemoMode && left.TaskName == right.TaskName && left.FetchUrl == right.FetchUrl &&
         left.ProxyMode == right.ProxyMode && left.HiddenMode == right.HiddenMode &&
+        left.ProxyRealIp == right.ProxyRealIp && left.ProxyIpDetails == right.ProxyIpDetails &&
         left.ExecuteUrl == right.ExecuteUrl && left.ResultUrl == right.ResultUrl &&
         left.IpUrl == right.IpUrl && left.DeviceUrl == right.DeviceUrl &&
         left.Multiplier.Equals(right.Multiplier) && left.ExecutionIntervalMs == right.ExecutionIntervalMs &&
@@ -125,6 +126,8 @@ public sealed class ApplicationSettings : BindableBase
     {
         DemoMode = source.DemoMode,
         ProxyMode = source.ProxyMode,
+        ProxyRealIp = source.ProxyRealIp,
+        ProxyIpDetails = source.ProxyIpDetails,
         HiddenMode = source.HiddenMode,
         TaskName = source.TaskName,
         FetchUrl = source.FetchUrl,

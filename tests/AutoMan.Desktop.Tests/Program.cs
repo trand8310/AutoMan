@@ -8,6 +8,8 @@ using System.Windows.Threading;
 using AutoMan.Core;
 using AutoMan.Desktop;
 using AutoMan.Desktop.Configuration;
+using AutoMan.Desktop.Browser;
+using AutoMan.Desktop.Tests;
 using AutoMan.Desktop.Services;
 using Prism.Events;
 using Serilog;
@@ -16,6 +18,13 @@ using Serilog.Events;
 
 var tests = new (string Name, Func<Task> Run)[]
 {
+    ("Browser options snapshots, validation, import and atomic persistence", BrowserSettingsTests.SettingsRoundTrip),
+    ("Playwright workflow validation and display profiles", WorkflowTests.Run),
+    ("STA log filtering, pause, export snapshot and independent views", LogViewerTests.Run),
+    ("Live launch limits, canceled waits and memory pressure", BrowserMonitorTests.LaunchLimits),
+    ("Bounded browser history, retention, selection and filters", BrowserMonitorTests.HistoryAndFilters),
+    ("STA debug input validation, sample and safe error display", PlaywrightDebugViewModelTests.InputAndErrors),
+    ("STA debug session, diagnostics, filters, settings and cancellation", PlaywrightDebugViewModelTests.SessionLifecycle),
     ("Settings paths, allow-list persistence and no caller mutation", SettingsRoundTrip),
     ("Corrupt settings fallback and sanitized warning", CorruptSettings),
     ("Immediate duplicate guard, subscriber isolation and restart", SessionLifecycle),
@@ -35,12 +44,19 @@ var tests = new (string Name, Func<Task> Run)[]
     ("Invalid layers recover independently and atomic save preserves runtime", LayeredSettingsTests.InvalidLayersAndAtomicSave),
     ("Application-only logging settings validation and isolated loading", LayeredSettingsTests.ApplicationOnlyLogging)
 };
+if (Environment.GetEnvironmentVariable("AUTOMAN_TEST_CHROMIUM") is { Length: > 0 } chromium)
+{
+    tests = [.. tests,
+        ("Chromium page workflow and cancellation", () => WorkflowTests.RunBrowserAsync(chromium)),
+        ("Chromium queue and isolated debugging with diagnostics", () => BrowserRuntimeTests.RunBrowserAsync(chromium))
+    ];
+}
 var failures = 0;
 foreach (var test in tests)
 {
     try
     {
-        await test.Run().WaitAsync(TimeSpan.FromSeconds(15));
+        await test.Run().WaitAsync(TimeSpan.FromSeconds(test.Name.StartsWith("Chromium") ? 90 : 15));
         Console.WriteLine($"PASS {test.Name}");
     }
     catch (Exception ex)
@@ -618,11 +634,21 @@ static Task SettingsDraftsOnSta()
             settings.IsRunning = false;
             Assert(schedulingNotifications.Count == 0, "Disposed settings VM retained a configuration subscription.");
             var execution = new TaskExecutionService(new TaskRunnerFactory(), logger);
+            var browserStore = new BrowserSettingsStore(ApplicationConfiguration.Load(), logger);
+            var runtime = new BrowserRuntime(new BrowserAdmission(browserStore), browserStore, logger);
+            var browser = new PlaywrightTaskProcessor(new PlaywrightDriverFactory(), new ChromiumTaskExecution(), logger, browserStore, runtime);
             using (var freshSettings = new SettingsViewModel(settings, events))
-            using (var home = new MainViewModel(execution, settings, freshSettings, events, logger, Dispatcher.CurrentDispatcher))
+            using (var home = new MainViewModel(execution, settings, freshSettings, events, logger, Dispatcher.CurrentDispatcher, runtime, browserStore, browser))
             {
                 var navigationChanges = new List<string?>();
                 home.PropertyChanged += (_, e) => navigationChanges.Add(e.PropertyName);
+                foreach (var tab in home.Navigation)
+                {
+                    tab.Command.Execute();
+                    Assert(tab.Selected && home.Navigation.Count(t => t.Selected) == 1, "Navigation selected the wrong page.");
+                    Assert(home.ShowQueueControls == (home.IsHomePage || home.IsSettingsPage), "Queue controls leaked into another page.");
+                }
+                home.ShowHomeCommand.Execute();
                 home.ShowSettingsCommand.Execute();
                 Assert(home.IsSettingsPage && !home.IsHomePage && navigationChanges.Contains(nameof(MainViewModel.IsHomePage)),
                     "Navigation did not update the active page / selection binding.");

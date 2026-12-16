@@ -8,6 +8,11 @@ using AutoMan.Core;
 var tests = new (string Name, Func<Task> Run)[]
 {
     ("Options defaults and validation", OptionsValidation),
+    ("Device requests use the current task's Android or iOS client", DeviceRequestTests.TypeFollowsTask),
+    ("Proxy URL rules normalize text, JSON and authenticated endpoints", ProxyManagementTests.UrlRules),
+    ("Proxy results follow parent snapshots and reach each task in a common format", ProxyManagementTests.TaskPipeline),
+    ("IPZan optionally requests and publishes real IP and proxy details", ProxyManagementTests.OptionalIpzanMetadata),
+    ("IP lookup races all endpoints on the selected route and cancels slower requests", ProxyManagementTests.IpLookupPipeline),
     ("HTTP object/array/null/204 parsing, payload lifetime, bearer", HttpParsing),
     ("Bounded concurrency and producer backpressure", ConcurrencyAndBackpressure),
     ("Execution failure isolation and subscriber isolation", FailureIsolation),
@@ -236,7 +241,8 @@ static async Task ReportingFailure()
     var run = runner.RunAsync(stop.Token);
     await Until(() => reports == 3 && probe.Logs.Count(x => x.Contains("Result reporting failed", StringComparison.Ordinal)) == 3, "three failed reports");
     await Stop(stop, run);
-    Assert(probe.Last is { Fetched: 3, Succeeded: 2, Failed: 1 } && executions == 3, "Reporting changed execution counters or retried tasks.");
+    Assert(probe.Last is { Fetched: 3, Succeeded: 2, Failed: 1, Reported: 0, ReportFailed: 3 } && executions == 3,
+        "Reporting changed execution counters, lost failed callbacks or retried tasks.");
     Assert(results.Count(x => x.Success) == 2 && results.All(x => x.ConsumerId == 1 && x.FinishedAt != default && x.TaskId.StartsWith("task-", StringComparison.Ordinal)), "Result contract fields wrong.");
     Assert(results.Single(x => !x.Success).Error == nameof(HttpRequestException), "Failed result error missing.");
 }

@@ -72,6 +72,9 @@ public sealed class SettingsViewModel : BindableBase, IDisposable
         }
     }
     public bool UseHttp { get => !DemoMode; set => DemoMode = !value; }
+    public string ExecutionHint => string.IsNullOrWhiteSpace(_configuration.Current.ExecuteUrl)
+        ? "关闭后从接口领取任务，由本机 Playwright 执行。"
+        : "关闭后从接口领取任务，交给已配置的远程 API 执行。";
     public string ConsumerCount { get => _consumerCount; set { if (SetProperty(ref _consumerCount, value)) ScheduleApply(); } }
     public string QueueCapacity { get => _queueCapacity; set { if (SetProperty(ref _queueCapacity, value)) ScheduleApply(); } }
     public string FetchUrl { get => _fetchUrl; set { if (SetProperty(ref _fetchUrl, value)) ScheduleApply(); } }
@@ -180,6 +183,7 @@ public sealed class SettingsViewModel : BindableBase, IDisposable
         if (change.Version < Revision) return; // Background publishers may enqueue older metadata after newer revisions.
         Revision = change.Version;
         LastChangedAt = change.ChangedAt;
+        RaisePropertyChanged(nameof(ExecutionHint));
     });
 
     private void OnConfigurationPropertyChanged(object? sender, PropertyChangedEventArgs e)

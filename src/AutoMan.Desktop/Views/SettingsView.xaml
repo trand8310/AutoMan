@@ -1,149 +1,253 @@
 <UserControl x:Class="AutoMan.Desktop.Views.SettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
+             xmlns:browser="clr-namespace:AutoMan.Desktop.Browser"
              Foreground="{StaticResource InkBrush}">
     <UserControl.Resources>
+        <Style x:Key="SettingsTabButton" TargetType="Button" BasedOn="{StaticResource MaterialDesignFlatButton}">
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Padding" Value="16,0" />
+            <Setter Property="FontFamily" Value="{StaticResource BodyFont}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+            <Setter Property="md:ButtonAssist.CornerRadius" Value="7" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Tag.Visibility, RelativeSource={RelativeSource Self}}" Value="Visible">
+                    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                    <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+                    <Setter Property="FontWeight" Value="SemiBold" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
         <Style x:Key="SettingsHint" TargetType="TextBlock" BasedOn="{StaticResource SupportingText}">
             <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,6,0,0" />
         </Style>
-        <Style x:Key="SchedulingInput" TargetType="ui:TextBox" BasedOn="{StaticResource FieldInput}">
-            <Setter Property="IsReadOnly" Value="True" />
+        <Style x:Key="SchedulingInput" TargetType="TextBox" BasedOn="{StaticResource FieldInput}">
             <Style.Triggers>
-                <DataTrigger Binding="{Binding CanEditScheduling}" Value="True">
-                    <Setter Property="IsReadOnly" Value="False" />
+                <DataTrigger Binding="{Binding CanEditScheduling}" Value="False">
+                    <Setter Property="IsReadOnly" Value="True" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
     </UserControl.Resources>
 
-    <Border Style="{StaticResource SurfacePanel}" Padding="0">
-        <Grid>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="*" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <ScrollViewer AutomationProperties.AutomationId="SettingsScrollViewer" VerticalScrollBarVisibility="Hidden"
-                          HorizontalScrollBarVisibility="Disabled" VerticalContentAlignment="Top">
-                <Grid Margin="24,22,24,24" VerticalAlignment="Top">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="1.12*" />
-                        <ColumnDefinition Width="44" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel>
-                        <TextBlock Text="任务来源" Style="{StaticResource SectionHeading}" Margin="0,0,0,20" />
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Border HorizontalAlignment="Left" Background="#E1EBF9" CornerRadius="10" Padding="3" Margin="0,0,0,12">
+            <StackPanel Orientation="Horizontal">
+                <Button AutomationProperties.AutomationId="TaskSettingsTab" Content="任务与接口"
+                        Style="{StaticResource SettingsTabButton}" Tag="{Binding ElementName=TaskSettings}"
+                        Click="SelectSettingsTab" />
+                <Button AutomationProperties.AutomationId="BrowserSettingsTab" Content="浏览器"
+                        Style="{StaticResource SettingsTabButton}" Tag="{Binding ElementName=BrowserSettings}"
+                        Click="SelectSettingsTab" />
+            </StackPanel>
+        </Border>
+        <ScrollViewer x:Name="TaskSettings" Grid.Row="1" AutomationProperties.AutomationId="SettingsScrollViewer" VerticalScrollBarVisibility="Hidden"
+                      HorizontalScrollBarVisibility="Disabled" VerticalContentAlignment="Stretch">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.08*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
 
-                        <DockPanel Margin="0,0,0,20">
-                            <ui:ToggleSwitch DockPanel.Dock="Right" Style="{StaticResource WorkbenchSwitch}"
-                                             AutomationProperties.AutomationId="DemoCheckBox" AutomationProperties.Name="演示模式"
-                                             IsChecked="{Binding DemoMode, Mode=TwoWay}" IsEnabled="{Binding CanEditScheduling}"
-                                             VerticalAlignment="Center" Margin="12,0,0,0" />
-                            <StackPanel>
-                                <TextBlock Text="演示模式" FontWeight="Normal" />
-                                <TextBlock Text="开启后使用内置任务" Style="{StaticResource SettingsHint}" Margin="0,3,0,0" />
+                <Border Style="{StaticResource SurfacePanel}" Padding="24,20">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" MaxHeight="144" />
+                            <RowDefinition Height="*" MaxHeight="144" />
+                            <RowDefinition Height="*" MaxHeight="144" />
+                        </Grid.RowDefinitions>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
+                            <md:PackIcon Kind="CloudDownloadOutline" Style="{StaticResource SectionIcon}" />
+                            <TextBlock Text="任务来源" Style="{StaticResource SectionHeading}" />
+                        </StackPanel>
+
+                        <Border Grid.Row="1" CornerRadius="9" Background="{StaticResource AccentTintBrush}" Padding="14,11">
+                            <DockPanel>
+                                <ToggleButton DockPanel.Dock="Right" Style="{StaticResource WorkbenchSwitch}"
+                                              AutomationProperties.AutomationId="DemoCheckBox" AutomationProperties.Name="演示模式"
+                                              IsChecked="{Binding DemoMode, Mode=TwoWay}" IsEnabled="{Binding CanEditScheduling}"
+                                              VerticalAlignment="Center" Margin="12,0,0,0" />
+                                <StackPanel>
+                                    <TextBlock Text="演示模式" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding ExecutionHint}" Style="{StaticResource SettingsHint}" Margin="0,3,0,0" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <StackPanel Grid.Row="2" VerticalAlignment="Center" Margin="0,14,0,0">
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                <TextBlock Text="任务获取地址" Style="{StaticResource FieldLabel}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                <Border Background="{StaticResource AccentTintBrush}" CornerRadius="4" Padding="6,1">
+                                    <TextBlock Text="GET" Foreground="{StaticResource AccentBrush}" FontFamily="{StaticResource NumberFont}"
+                                               FontSize="11" FontWeight="SemiBold" />
+                                </Border>
                             </StackPanel>
-                        </DockPanel>
+                            <TextBox Style="{StaticResource FieldInput}" AutomationProperties.AutomationId="FetchUrlInput"
+                                     AutomationProperties.Name="任务获取地址" md:HintAssist.Hint="https://api.example.com/tasks"
+                                     Text="{Binding FetchUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Text="默认附加 taskName 参数，可用 ?name={taskName} 自定义参数名。" Style="{StaticResource SettingsHint}" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="3" VerticalAlignment="Center" Margin="0,14,0,0">
+                            <TextBlock Text="IP 接口" Style="{StaticResource FieldLabel}" />
+                            <TextBox Style="{StaticResource FieldInput}" AutomationProperties.AutomationId="IpUrlInput"
+                                     AutomationProperties.Name="IP接口地址" md:HintAssist.Hint="https://api.example.com/ip"
+                                     Text="{Binding IpUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Text="使用本地浏览器代理时，从此接口获取代理信息。直连时可留空。" Style="{StaticResource SettingsHint}" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="4" VerticalAlignment="Center" Margin="0,14,0,0">
+                            <TextBlock Text="设备接口" Style="{StaticResource FieldLabel}" />
+                            <TextBox Style="{StaticResource FieldInput}" AutomationProperties.AutomationId="DeviceUrlInput"
+                                     AutomationProperties.Name="设备接口地址" md:HintAssist.Hint="https://api.example.com/device"
+                                     Text="{Binding DeviceUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Text="可选，用于获取每次 UV 执行所需的设备信息。" Style="{StaticResource SettingsHint}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
 
-                        <TextBlock Text="任务获取地址（GET）" Style="{StaticResource FieldLabel}" />
-                        <ui:TextBox Style="{StaticResource FieldInput}" AutomationProperties.AutomationId="FetchUrlInput"
-                                    AutomationProperties.Name="任务获取地址" PlaceholderText="https://api.example.com/tasks"
-                                    Text="{Binding FetchUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                        <TextBlock Text="默认附加 taskName，可用 ?name={taskName} 指定参数。" Style="{StaticResource SettingsHint}" Margin="0,7,0,18" />
-
-                        <TextBlock Text="IP 接口（可选）" Style="{StaticResource FieldLabel}" />
-                        <ui:TextBox Style="{StaticResource FieldInput}" AutomationProperties.AutomationId="IpUrlInput"
-                                    AutomationProperties.Name="IP接口地址" PlaceholderText="https://api.example.com/ip"
-                                    Text="{Binding IpUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                        <TextBlock Text="设备接口（可选）" Style="{StaticResource FieldLabel}" Margin="0,16,0,6" />
-                        <ui:TextBox Style="{StaticResource FieldInput}" AutomationProperties.AutomationId="DeviceUrlInput"
-                                    AutomationProperties.Name="设备接口地址" PlaceholderText="https://api.example.com/device"
-                                    Text="{Binding DeviceUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                    </StackPanel>
-
-                    <Border Grid.Column="1" Width="1" Background="{StaticResource StrokeBrush}" />
-                    <StackPanel Grid.Column="2">
-                        <TextBlock Text="并发调度" Style="{StaticResource SectionHeading}" />
-                        <TextBlock Text="{Binding SchedulingStatus}" Style="{StaticResource SettingsHint}" Margin="0,5,0,16" />
+                <Grid Grid.Column="2">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="1.08*" />
+                        <RowDefinition Height="16" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Border Style="{StaticResource SurfacePanel}" Padding="24,20">
                         <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" /><ColumnDefinition Width="14" /><ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel>
-                                <TextBlock Text="消费者数量" Style="{StaticResource FieldLabel}" />
-                                <ui:TextBox Style="{StaticResource SchedulingInput}" AutomationProperties.AutomationId="SettingsConsumerCountInput"
-                                            AutomationProperties.Name="设置消费者数量" Text="{Binding ConsumerCount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                <TextBlock Text="范围 1–256" Style="{StaticResource SettingsHint}" Margin="0,5,0,0" />
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" MaxHeight="182" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <StackPanel Orientation="Horizontal">
+                                <md:PackIcon Kind="LayersTripleOutline" Style="{StaticResource SectionIcon}" />
+                                <TextBlock Text="并发调度" Style="{StaticResource SectionHeading}" />
                             </StackPanel>
-                            <StackPanel Grid.Column="2">
-                                <TextBlock Text="队列容量" Style="{StaticResource FieldLabel}" />
-                                <ui:TextBox Style="{StaticResource SchedulingInput}" AutomationProperties.AutomationId="SettingsQueueCapacityInput"
-                                            AutomationProperties.Name="队列容量" Text="{Binding QueueCapacity, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                <TextBlock Text="范围 1–100000" Style="{StaticResource SettingsHint}" Margin="0,5,0,0" />
-                            </StackPanel>
+                            <UniformGrid Grid.Row="1" Columns="2" VerticalAlignment="Center" Margin="0,16">
+                                <StackPanel Margin="0,0,9,0">
+                                    <TextBlock Text="消费者数量" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Style="{StaticResource SchedulingInput}" AutomationProperties.AutomationId="SettingsConsumerCountInput"
+                                             AutomationProperties.Name="设置消费者数量" Text="{Binding ConsumerCount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Text="范围 1–256" Style="{StaticResource SettingsHint}" />
+                                </StackPanel>
+                                <StackPanel Margin="9,0,0,0">
+                                    <TextBlock Text="队列容量" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Style="{StaticResource SchedulingInput}" AutomationProperties.AutomationId="SettingsQueueCapacityInput"
+                                             AutomationProperties.Name="队列容量" Text="{Binding QueueCapacity, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Text="范围 1–100000" Style="{StaticResource SettingsHint}" />
+                                </StackPanel>
+                            </UniformGrid>
+                            <Border Grid.Row="2" Background="{StaticResource PageBrush}" CornerRadius="8" Padding="12,10">
+                                <DockPanel>
+                                    <md:PackIcon Width="16" Height="16" Margin="0,0,7,0" VerticalAlignment="Center" Foreground="{StaticResource MutedBrush}">
+                                        <md:PackIcon.Style>
+                                            <Style TargetType="md:PackIcon">
+                                                <Setter Property="Kind" Value="InformationOutline" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding CanEditScheduling}" Value="False">
+                                                        <Setter Property="Kind" Value="LockOutline" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </md:PackIcon.Style>
+                                    </md:PackIcon>
+                                    <TextBlock Text="{Binding SchedulingStatus}" Style="{StaticResource SettingsHint}" Margin="0" />
+                                </DockPanel>
+                            </Border>
                         </Grid>
+                    </Border>
 
-                        <Border Height="1" Background="{StaticResource StrokeBrush}" Margin="0,24,0,20" />
-                        <TextBlock Text="请求参数" Style="{StaticResource SectionHeading}" Margin="0,0,0,16" />
+                    <Border Grid.Row="2" Style="{StaticResource SurfacePanel}" Padding="24,20">
                         <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" /><ColumnDefinition Width="14" /><ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel>
-                                <TextBlock Text="空任务轮询间隔（ms）" TextWrapping="Wrap" Style="{StaticResource FieldLabel}" />
-                                <ui:TextBox Style="{StaticResource FieldInput}" AutomationProperties.AutomationId="PollIntervalInput"
-                                            AutomationProperties.Name="空任务轮询间隔毫秒" Text="{Binding PollIntervalMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" MaxHeight="166" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <StackPanel Orientation="Horizontal">
+                                <md:PackIcon Kind="TimerOutline" Style="{StaticResource SectionIcon}" />
+                                <TextBlock Text="请求参数" Style="{StaticResource SectionHeading}" />
                             </StackPanel>
-                            <StackPanel Grid.Column="2">
-                                <TextBlock Text="请求超时（秒）" Style="{StaticResource FieldLabel}" />
-                                <ui:TextBox Style="{StaticResource FieldInput}" AutomationProperties.AutomationId="RequestTimeoutInput"
-                                            AutomationProperties.Name="请求超时秒" Text="{Binding RequestTimeoutSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                            </StackPanel>
+                            <UniformGrid Grid.Row="1" Columns="2" VerticalAlignment="Center" Margin="0,16">
+                                <StackPanel Margin="0,0,9,0">
+                                    <TextBlock Text="空任务轮询间隔" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Style="{StaticResource FieldInput}" AutomationProperties.AutomationId="PollIntervalInput"
+                                             md:TextFieldAssist.SuffixText="ms" AutomationProperties.Name="空任务轮询间隔毫秒" Text="{Binding PollIntervalMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <StackPanel Margin="9,0,0,0">
+                                    <TextBlock Text="请求超时" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Style="{StaticResource FieldInput}" AutomationProperties.AutomationId="RequestTimeoutInput"
+                                             md:TextFieldAssist.SuffixText="秒" AutomationProperties.Name="请求超时秒" Text="{Binding RequestTimeoutSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                            </UniformGrid>
+                            <Border Grid.Row="2" Background="{StaticResource PageBrush}" CornerRadius="8" Padding="12,10">
+                                <DockPanel>
+                                    <md:PackIcon Kind="ClockOutline" Width="16" Height="16" VerticalAlignment="Center"
+                                                 Foreground="{StaticResource MutedBrush}" Margin="0,0,7,0" />
+                                    <TextBlock Text="未获取到任务时，按轮询间隔与获取间隔中的较大值等待。" Style="{StaticResource SettingsHint}" Margin="0" />
+                                </DockPanel>
+                            </Border>
                         </Grid>
-                        <TextBlock Text="轮询间隔决定未获取到任务时的等待时间。" Style="{StaticResource SettingsHint}" Margin="0,7,0,0" />
-                    </StackPanel>
+                    </Border>
                 </Grid>
-            </ScrollViewer>
+            </Grid>
+        </ScrollViewer>
 
-            <Border Grid.Row="1" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,1,0,0" Padding="26,14">
-                <DockPanel>
-                    <ui:Button DockPanel.Dock="Right" AutomationProperties.AutomationId="SettingsApplyButton"
-                               Style="{StaticResource PrimaryCommandButton}" Content="校验并应用" Command="{Binding ApplyCommand}"
-                               VerticalAlignment="Center" Padding="16,8" Margin="16,0,0,0" />
-                    <StackPanel VerticalAlignment="Center">
-                        <TextBlock AutomationProperties.AutomationId="SettingsStatusText" Text="{Binding StatusText}"
-                                   FontWeight="Normal" TextWrapping="Wrap" />
-                        <WrapPanel Margin="0,4,0,0">
-                            <TextBlock Text="生效版本" Style="{StaticResource SupportingText}" Margin="0,0,5,0" />
-                            <TextBlock Text="{Binding Revision, StringFormat=v{0}}" AutomationProperties.AutomationId="SettingsRevision"
-                                       Style="{StaticResource SupportingText}" />
-                            <StackPanel Orientation="Horizontal" Margin="16,0,0,0">
-                                <StackPanel.Style>
-                                    <Style TargetType="StackPanel">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding LastAppliedText}" Value="尚未修改">
-                                                <Setter Property="Visibility" Value="Collapsed" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </StackPanel.Style>
-                                <TextBlock Text="最后生效" Style="{StaticResource SupportingText}" Margin="0,0,5,0" />
-                                <TextBlock Text="{Binding LastAppliedText}" Style="{StaticResource SupportingText}" />
-                            </StackPanel>
-                        </WrapPanel>
-                        <TextBlock Text="{Binding ValidationMessage}" AutomationProperties.AutomationId="SettingsValidationMessage"
-                                   Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" Margin="0,6,0,0">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
+        <Border Grid.Row="2" Style="{StaticResource SurfacePanel}" Margin="0,16,0,0" Padding="24,14"
+                Visibility="{Binding Visibility, ElementName=TaskSettings}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" AutomationProperties.AutomationId="SettingsApplyButton" AutomationProperties.Name="校验并应用"
+                        Style="{StaticResource PrimaryCommandButton}" Command="{Binding ApplyCommand}"
+                        VerticalAlignment="Center" Padding="16,0" Margin="16,0,0,0">
+                    <StackPanel Orientation="Horizontal">
+                        <md:PackIcon Kind="Check" Width="18" Height="18" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <TextBlock Text="校验并应用" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock AutomationProperties.AutomationId="SettingsStatusText" Text="{Binding StatusText}"
+                               FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <WrapPanel Margin="0,4,0,0">
+                        <TextBlock Text="生效版本" Style="{StaticResource SupportingText}" Margin="0,0,5,0" />
+                        <TextBlock Text="{Binding Revision, StringFormat=v{0}}" AutomationProperties.AutomationId="SettingsRevision"
+                                   Style="{StaticResource SupportingText}" Foreground="{StaticResource AccentBrush}" />
+                        <StackPanel Orientation="Horizontal" Margin="16,0,0,0">
+                            <StackPanel.Style>
+                                <Style TargetType="StackPanel">
                                     <Style.Triggers>
-                                        <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger>
+                                        <DataTrigger Binding="{Binding LastAppliedText}" Value="尚未修改">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
-                    </StackPanel>
-                </DockPanel>
-            </Border>
-        </Grid>
-    </Border>
+                            </StackPanel.Style>
+                            <TextBlock Text="最后生效" Style="{StaticResource SupportingText}" Margin="0,0,5,0" />
+                            <TextBlock Text="{Binding LastAppliedText}" Style="{StaticResource SupportingText}" />
+                        </StackPanel>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding ValidationMessage}" AutomationProperties.AutomationId="SettingsValidationMessage"
+                               Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" Margin="0,6,0,0">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        <browser:BrowserSettingsView x:Name="BrowserSettings" Grid.Row="1" Grid.RowSpan="2" Visibility="Collapsed"
+            DataContext="{Binding DataContext.BrowserSettings, RelativeSource={RelativeSource AncestorType=Window}}" />
+    </Grid>
 </UserControl>

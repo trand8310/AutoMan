@@ -1,0 +1,350 @@
+<UserControl x:Class="AutoMan.Desktop.Views.PlaywrightDebugView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
+             Foreground="{StaticResource InkBrush}">
+    <UserControl.Resources>
+        <Style x:Key="DebugIcon" TargetType="md:PackIcon">
+            <Setter Property="Width" Value="17" />
+            <Setter Property="Height" Value="17" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+        </Style>
+        <Style x:Key="DebugAction" TargetType="Button" BasedOn="{StaticResource MaterialDesignFlatButton}">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="FontFamily" Value="{StaticResource BodyFont}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+            <Setter Property="Padding" Value="9,0" />
+            <Setter Property="md:ButtonAssist.CornerRadius" Value="7" />
+        </Style>
+        <Style x:Key="DebugBadge" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource AccentTintBrush}" />
+            <Setter Property="TextElement.Foreground" Value="{StaticResource AccentBrush}" />
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="Padding" Value="6,2" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Category}" Value="错误">
+                    <Setter Property="Background" Value="{StaticResource ErrorTintBrush}" />
+                    <Setter Property="TextElement.Foreground" Value="{StaticResource ErrorBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Category}" Value="结果">
+                    <Setter Property="Background" Value="{StaticResource SuccessTintBrush}" />
+                    <Setter Property="TextElement.Foreground" Value="{StaticResource SuccessBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Category}" Value="网络">
+                    <Setter Property="Background" Value="{StaticResource PageBrush}" />
+                    <Setter Property="TextElement.Foreground" Value="{StaticResource MutedBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="44*" />
+            <ColumnDefinition Width="16" />
+            <ColumnDefinition Width="56*" />
+        </Grid.ColumnDefinitions>
+        <Border Style="{StaticResource SurfacePanel}" Padding="0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <DockPanel Margin="20,13,12,11">
+                    <Button DockPanel.Dock="Right" AutomationProperties.AutomationId="DebugSampleButton" AutomationProperties.Name="载入示例"
+                            Command="{Binding SampleCommand}" Style="{StaticResource DebugAction}" ToolTip="将当前输入替换为内置表单测试，无需启动接口服务。">
+                        <StackPanel Orientation="Horizontal">
+                            <md:PackIcon Kind="CodeJson" Style="{StaticResource DebugIcon}" />
+                            <TextBlock Text="载入示例" />
+                        </StackPanel>
+                    </Button>
+                    <StackPanel Orientation="Horizontal">
+                        <md:PackIcon Kind="BugPlayOutline" Style="{StaticResource SectionIcon}" />
+                        <TextBlock Text="单次调试" Style="{StaticResource SectionHeading}" />
+                    </StackPanel>
+                </DockPanel>
+                <DockPanel Grid.Row="1" Margin="20,0,20,0">
+                    <TextBlock DockPanel.Dock="Top" Text="网址或任务 JSON" Style="{StaticResource FieldLabel}" />
+                    <TextBlock DockPanel.Dock="Bottom" Text="{Binding Validation}" AutomationProperties.AutomationId="DebugValidation"
+                               Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" Margin="0,6,0,0" FontSize="12">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <TextBox AutomationProperties.AutomationId="DebugInput" AutomationProperties.Name="网址或任务 JSON"
+                             Text="{Binding Input, UpdateSourceTrigger=PropertyChanged}" FontFamily="Consolas, Microsoft YaHei UI" Background="{StaticResource SubtleBrush}"
+                             ToolTip="输入完整 HTTP 或 HTTPS 地址，或点击右上角载入任务示例" Padding="12,10" VerticalContentAlignment="Top"
+                             AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" MaxLength="262144">
+                        <TextBox.Style>
+                            <Style TargetType="TextBox" BasedOn="{StaticResource FieldInput}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding CanEdit}" Value="False">
+                                        <Setter Property="IsReadOnly" Value="True" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBox.Style>
+                    </TextBox>
+                </DockPanel>
+
+                <StackPanel Grid.Row="2" Margin="20,14,20,16">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" IsEnabled="{Binding CanEdit}"
+                                    ToolTip="执行结束后保留页面，可继续检查和截图。空白页会一直保留到关闭。">
+                            <TextBlock Text="保持打开" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <ToggleButton Style="{StaticResource WorkbenchSwitch}" IsChecked="{Binding KeepOpen}"
+                                          AutomationProperties.AutomationId="DebugKeepOpenToggle" AutomationProperties.Name="保持打开" />
+                        </StackPanel>
+                        <TextBlock Text="调试选项" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <UniformGrid Columns="2" IsEnabled="{Binding CanEdit}" Margin="0,4,0,12">
+                        <DockPanel Margin="0,4,14,4" ToolTip="在后台运行浏览器，不显示窗口">
+                            <ToggleButton DockPanel.Dock="Right" Style="{StaticResource WorkbenchSwitch}" IsChecked="{Binding Headless}"
+                                          AutomationProperties.AutomationId="DebugHeadlessToggle" AutomationProperties.Name="无头模式" />
+                            <TextBlock Text="无头模式" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <DockPanel Margin="14,4,0,4" ToolTip="临时切换为移动端或桌面视口，不修改已保存的浏览器设置">
+                            <ToggleButton DockPanel.Dock="Right" Style="{StaticResource WorkbenchSwitch}" IsChecked="{Binding Mobile}"
+                                          AutomationProperties.AutomationId="DebugMobileToggle" AutomationProperties.Name="移动端" />
+                            <TextBlock Text="移动端" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <DockPanel Margin="0,4,14,4" ToolTip="Trace 可能包含页面数据与请求信息，仅用于不含敏感数据的测试页面。">
+                            <ToggleButton DockPanel.Dock="Right" Style="{StaticResource WorkbenchSwitch}" IsChecked="{Binding RecordTrace}"
+                                          AutomationProperties.AutomationId="DebugTraceToggle" AutomationProperties.Name="录制 Trace" />
+                            <TextBlock Text="录制 Trace" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <DockPanel Margin="14,4,0,4" ToolTip="执行失败时将页面截图保存到本地诊断目录">
+                            <ToggleButton DockPanel.Dock="Right" Style="{StaticResource WorkbenchSwitch}" IsChecked="{Binding CaptureOnFailure}"
+                                          AutomationProperties.AutomationId="DebugCaptureOnFailureToggle" AutomationProperties.Name="失败截图" />
+                            <TextBlock Text="失败截图" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </UniformGrid>
+                    <TextBlock Text="Trace 会记录页面和请求信息，请使用测试数据。" TextWrapping="Wrap"
+                               FontSize="12" Foreground="{StaticResource WarningBrush}" Margin="0,0,0,10">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding RecordTrace}" Value="False">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <Border Background="{StaticResource AccentTintBrush}" CornerRadius="8" Padding="10,10">
+                        <DockPanel TextElement.FontSize="12">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
+                                <md:PackIcon Kind="TabletCellphone" Style="{StaticResource DebugIcon}" Foreground="{StaticResource AccentBrush}" />
+                                <TextBlock Text="{Binding Viewport}" ToolTip="视口宽度 × 高度 · 设备像素比" AutomationProperties.AutomationId="DebugViewport" />
+                            </StackPanel>
+                            <md:PackIcon DockPanel.Dock="Left" Kind="Web" Style="{StaticResource DebugIcon}" Foreground="{StaticResource AccentBrush}" />
+                            <TextBlock Text="{Binding Engine}" ToolTip="{Binding Engine}" TextTrimming="CharacterEllipsis" AutomationProperties.AutomationId="DebugEngine" />
+                        </DockPanel>
+                    </Border>
+                </StackPanel>
+                <Border Grid.Row="3" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,1,0,0" Padding="20,14">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.17*" />
+                            <ColumnDefinition Width="1.22*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button Style="{StaticResource QuietButton}" Command="{Binding BlankCommand}" Height="38" Margin="0,0,6,0" Padding="4,0"
+                                AutomationProperties.AutomationId="DebugBlankButton" AutomationProperties.Name="启动空白页" ToolTip="不执行任务，打开空白浏览器">
+                            <StackPanel Orientation="Horizontal">
+                                <md:PackIcon Kind="ApplicationOutline" Style="{StaticResource DebugIcon}" />
+                                <TextBlock Text="启动空白页" />
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Column="1" Style="{StaticResource PrimaryCommandButton}" Command="{Binding RunCommand}" Margin="4,0" Padding="4,0"
+                                AutomationProperties.AutomationId="DebugRunButton" AutomationProperties.Name="执行一次">
+                            <StackPanel Orientation="Horizontal">
+                                <md:PackIcon Kind="Play" Style="{StaticResource DebugIcon}" />
+                                <TextBlock Text="执行一次" />
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Column="2" Style="{StaticResource QuietButton}" Command="{Binding StopCommand}" Height="38" Margin="6,0,0,0" Padding="4,0"
+                                AutomationProperties.AutomationId="DebugStopButton" AutomationProperties.Name="停止调试" ToolTip="停止本次调试并关闭浏览器">
+                            <StackPanel Orientation="Horizontal">
+                                <md:PackIcon Kind="Stop" Style="{StaticResource DebugIcon}" />
+                                <TextBlock Text="停止" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Border>
+
+        <Border Grid.Column="2" Style="{StaticResource SurfacePanel}" Padding="0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <DockPanel Margin="20,13,12,12">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource DebugAction}" Command="{Binding ClearCommand}" Margin="6,0,0,0"
+                            AutomationProperties.AutomationId="DebugClearButton" AutomationProperties.Name="清空调试输出" Foreground="{StaticResource MutedBrush}">
+                        <StackPanel Orientation="Horizontal">
+                            <md:PackIcon Kind="DeleteOutline" Style="{StaticResource DebugIcon}" />
+                            <TextBlock Text="清空" />
+                        </StackPanel>
+                    </Button>
+                    <TextBox DockPanel.Dock="Right" Style="{StaticResource FieldInput}" Width="146" MinHeight="32" Height="32" Padding="9,4"
+                             AutomationProperties.AutomationId="DebugQuery" AutomationProperties.Name="搜索调试输出"
+                             Text="{Binding Query, UpdateSourceTrigger=PropertyChanged, Delay=160}" md:HintAssist.Hint="搜索输出" md:TextFieldAssist.HasClearButton="True" />
+                    <StackPanel Orientation="Horizontal">
+                        <md:PackIcon Kind="ConsoleLine" Style="{StaticResource SectionIcon}" />
+                        <TextBlock Text="调试输出" Style="{StaticResource SectionHeading}" />
+                        <Border CornerRadius="6" Padding="8,3" Background="{StaticResource AccentTintBrush}" Margin="10,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Status}" AutomationProperties.AutomationId="DebugStatus" FontSize="12">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                                        <Style.Triggers>
+                                            <Trigger Property="Text" Value="调试失败"><Setter Property="Foreground" Value="{StaticResource ErrorBrush}" /></Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Border>
+                    </StackPanel>
+                </DockPanel>
+                <ListBox Grid.Row="1" ItemsSource="{Binding Categories}" SelectedItem="{Binding Filter, Mode=TwoWay}" AutomationProperties.AutomationId="DebugFilter"
+                         BorderThickness="0" Padding="0" Background="{StaticResource SubtleBrush}" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" IsSynchronizedWithCurrentItem="False">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+                            <Setter Property="Cursor" Value="Hand" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="Tab" Background="Transparent" Padding="0,9" BorderThickness="0,0,0,2" BorderBrush="Transparent">
+                                            <ContentPresenter HorizontalAlignment="Center" />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Tab" Property="Background" Value="{StaticResource AccentTintBrush}" />
+                                            </Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                                                <Setter Property="FontWeight" Value="SemiBold" />
+                                                <Setter TargetName="Tab" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                </ListBox>
+                <ListBox x:Name="Output" Grid.Row="2" AutomationProperties.AutomationId="DebugLogs" ItemsSource="{Binding Logs}" Background="Transparent"
+                         BorderThickness="0" Padding="0" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ScrollViewer.ScrollChanged="Output_ScrollChanged" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.CanContentScroll="True"
+                         VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
+                    <ListBox.Resources>
+                        <Style TargetType="ScrollBar" BasedOn="{StaticResource MaterialDesignScrollBarMinimal}">
+                            <Setter Property="Foreground" Value="#A2B7D5"/>
+                            <Setter Property="md:ScrollBarAssist.ThumbCornerRadius" Value="4"/>
+                            <Setter Property="md:ScrollBarAssist.ThumbWidth" Value="6"/>
+                            <Setter Property="Width" Value="10"/>
+                        </Style>
+                    </ListBox.Resources>
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource MaterialDesignListBoxItem}">
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="Margin" Value="0" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border BorderBrush="#EDF2F9" BorderThickness="0,0,0,1" Padding="18,8">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="96" />
+                                        <ColumnDefinition Width="62" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Time}" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource MutedBrush}" Margin="0,3,5,0" />
+                                    <Border Grid.Column="1" Style="{StaticResource DebugBadge}">
+                                        <TextBlock Text="{Binding Category}" FontSize="12" />
+                                    </Border>
+                                    <TextBlock Grid.Column="2" Text="{Binding Message}" Foreground="{StaticResource InkBrush}" FontSize="13"
+                                               LineHeight="20" LineStackingStrategy="BlockLineHeight">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="TextWrapping" Value="Wrap"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Category}" Value="文件">
+                                                        <Setter Property="TextWrapping" Value="NoWrap"/>
+                                                        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                                        <Setter Property="ToolTip" Value="{Binding Message}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <StackPanel Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False">
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasItems, ElementName=Output}" Value="False">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <md:PackIcon Kind="ApplicationBracketsOutline" Width="44" Height="44" Foreground="#94B5EA" HorizontalAlignment="Center" />
+                    <TextBlock Text="暂无调试输出" Style="{StaticResource SupportingText}" HorizontalAlignment="Center" Margin="0,10,0,0" />
+                </StackPanel>
+                <Border Grid.Row="3" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,1,0,0" Padding="18,14">
+                    <DockPanel Height="38">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Command="{Binding OpenFolderCommand}"
+                                AutomationProperties.AutomationId="DebugOpenFolderButton" AutomationProperties.Name="打开诊断目录">
+                            <StackPanel Orientation="Horizontal">
+                                <md:PackIcon Kind="FolderOpenOutline" Style="{StaticResource DebugIcon}" />
+                                <TextBlock Text="诊断目录" />
+                            </StackPanel>
+                        </Button>
+                        <Button DockPanel.Dock="Left" Style="{StaticResource QuietButton}" Command="{Binding CaptureCommand}"
+                                AutomationProperties.AutomationId="DebugCaptureButton" AutomationProperties.Name="手动截图">
+                            <StackPanel Orientation="Horizontal">
+                                <md:PackIcon Kind="CameraOutline" Style="{StaticResource DebugIcon}" />
+                                <TextBlock Text="手动截图" />
+                            </StackPanel>
+                        </Button>
+                        <Button HorizontalAlignment="Left" Style="{StaticResource DebugAction}" Command="{Binding OpenScreenshotCommand}" Margin="6,0,0,0"
+                                AutomationProperties.AutomationId="DebugOpenScreenshotButton" AutomationProperties.Name="查看截图" ToolTip="查看最近保存的截图">
+                            <StackPanel Orientation="Horizontal">
+                                <md:PackIcon Kind="ImageOutline" Style="{StaticResource DebugIcon}" />
+                                <TextBlock Text="查看截图" />
+                            </StackPanel>
+                        </Button>
+                    </DockPanel>
+                </Border>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

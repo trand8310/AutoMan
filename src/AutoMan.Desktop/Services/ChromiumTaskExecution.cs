@@ -2,6 +2,8 @@ using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using AutoMan.Core;
+using AutoMan.Desktop.Browser;
+using AutoMan.Desktop.Workflows;
 using Microsoft.Playwright;
 
 namespace AutoMan.Desktop.Services;
@@ -10,63 +12,69 @@ public class ChromiumTaskExecution
 {
     private const int MaxDwellSeconds = (int)((uint.MaxValue - 1) / 1000);
 
-    // Chromium 首次启动或恢复重启时调用。可读取 task.Payload、task.Context?.Device 和 task.Context?.Ip。
-    public virtual void ConfigureBrowserLaunch(TaskItem task, BrowserTypeLaunchOptions options)
+    public virtual void ConfigureBrowserLaunch(TaskItem task, BrowserTypeLaunchOptions options) =>
+        ConfigureBrowserLaunch(task, options, new BrowserOptions(), 1);
+
+    public virtual void ConfigureBrowserLaunch(TaskItem task, BrowserTypeLaunchOptions options,
+        BrowserOptions settings, int consumerId)
     {
-        options.Headless = false;
-        options.Args =
-        [
-            "--no-first-run",
-            "--no-default-browser-check",
-            "--max-touch-points=5",
-            "--touch-events=enabled",
-            "--window-position=0,0",
-            "--window-size=412,915",
-            //"--device-pixel-ratio=2.625",
-            //"--screen-size=412,915",
-            //"--screen-avail-size=412,829",
-            "--screen-color-depth=24",
-            //"--force-device-scale-factor=1",
-            "--user-agent=Mozilla/5.0 (Linux; U; Android 16; zh-cn; 23117RK66C Build/BP2A.250605.031.A3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.7049.79 Mobile Safari/537.36 XiaoMi/MiuiBrowser/20.30.1041104",
-            "--platform=Android",
-            "--platform-version=16.0.0",
-            "--full-version=135.0.7049.79",
-            "--make=xiaomi",
-            "--brand=XiaoMiBrowser",
-            "--incognito",
-            "--enable-incognito-themes",
-        ];
+        options.Headless ??= false;
+        options.Timeout = settings.LaunchTimeoutSeconds * 1000;
+        var display = BrowserDisplay.Resolve(task.Context?.Device, settings);
+        options.Args = display.WindowArguments(settings.TileWindows, consumerId);
     }
 
-    // 每次 UV 建立独立浏览器上下文前调用，使用本次 UV 的设备和 IP 接口结果。
-    public virtual void ConfigureBrowserContext(TaskItem task, BrowserNewContextOptions options)
+    public virtual void ConfigureBrowserContext(TaskItem task, BrowserNewContextOptions options) =>
+        ConfigureBrowserContext(task, options, new BrowserOptions());
+
+    public virtual void ConfigureBrowserContext(TaskItem task, BrowserNewContextOptions options, BrowserOptions settings)
     {
-        options.HasTouch = true;
-        options.IsMobile = true;
-        options.ViewportSize = new() { Width = 412, Height = 915 };
-        options.ScreenSize = new() { Width = 412, Height = 915 };
-        options.DeviceScaleFactor = 2.625f;
-
-
-        // 在这里根据接口字段设置 UserAgent、ViewportSize、Proxy 等选项。
+        var display = BrowserDisplay.Resolve(task.Context?.Device, settings);
+        options.HasTouch = options.IsMobile = settings.Mobile;
+        options.ViewportSize = new() { Width = display.Width, Height = display.Height };
+        options.ScreenSize = new() { Width = display.Width, Height = display.Height };
+        options.DeviceScaleFactor = display.Scale;
+        options.AcceptDownloads = false;
     }
 
-    // Edit this method to add the page actions and success checks for your tasks.
-    public async Task ExecuteAsync(IPage page, TaskItem task, CancellationToken cancellationToken)
+    // Override this factory to select an application-specific workflow by task.Type.
+    // Each execution gets its own instance, including its own popup stack.
+    protected virtual IPageWorkflow CreateWorkflow(TaskItem task) => new StepWorkflow(task.Payload);
+
+    public Task ExecuteAsync(IPage page, TaskItem task, CancellationToken cancellationToken) =>
+        ExecuteAsync(page, task, new BrowserOptions(), _ => { }, _ => { }, cancellationToken);
+
+    public async Task ExecuteAsync(IPage page, TaskItem task, BrowserOptions settings,
+        Action<string> stage, Action<string> output, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        stage("校验任务");
         var targetUrl = GetTargetUrl(task.Payload);
         var dwellTime = GetDwellTime(task.Payload);
+        var workflow = CreateWorkflow(task);
+        stage("打开页面");
         var response = await page.GotoAsync(targetUrl.AbsoluteUri, new()
         {
+            Timeout = settings.NavigationTimeoutSeconds * 1000,
             WaitUntil = WaitUntilState.DOMContentLoaded
-        }).ConfigureAwait(false);
+        }).WaitAsync(cancellationToken).ConfigureAwait(false);
 
         if (response is null || !response.Ok)
             throw new PlaywrightException($"Navigation failed with status {response?.Status}.");
 
-        await Task.Delay(dwellTime, cancellationToken).ConfigureAwait(false);
-        if (page.IsClosed)
+        if (settings.AfterLoadDelayMs > 0)
+        {
+            stage("等待页面初始化");
+            await Task.Delay(settings.AfterLoadDelayMs, cancellationToken).ConfigureAwait(false);
+        }
+        var active = await workflow.ExecuteAsync(page, task, settings, stage, output, cancellationToken).ConfigureAwait(false);
+        if (dwellTime > TimeSpan.Zero)
+        {
+            stage("页面停留");
+            await Task.Delay(dwellTime, cancellationToken).ConfigureAwait(false);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        if (active.IsClosed)
             throw new PlaywrightException("The page closed before the task finished.");
     }
 

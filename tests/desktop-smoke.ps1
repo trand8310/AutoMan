@@ -56,11 +56,22 @@ try {
     if ($null -eq $taskNameInput -or $taskNameInput.Current.IsOffscreen) { throw 'Homepage TaskName field is missing or hidden.' }
     $taskNameValue = $taskNameInput.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
     $taskNameValue.SetValue('task-before')
+    $realIpToggle = Find-Control 'ProxyRealIpToggle'
+    if ($null -eq $realIpToggle -or $realIpToggle.Current.IsEnabled) { throw 'Real IP should be disabled before proxy mode.' }
+    $ipDetailsToggle = Find-Control 'ProxyIpDetailsToggle'
+    if ($null -eq $ipDetailsToggle -or -not $ipDetailsToggle.Current.IsEnabled) { throw 'IP details must be available in direct mode.' }
     foreach ($modeId in @('ProxyModeToggle', 'HiddenModeToggle')) {
         $mode = Find-Control $modeId
         if ($null -eq $mode) { throw "Homepage browser mode toggle is missing: $modeId" }
         $toggle = $mode.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
         if ($toggle.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::Off) { throw "Unexpected default browser mode: $modeId" }
+        $toggle.Toggle()
+    }
+    foreach ($optionId in @('ProxyRealIpToggle', 'ProxyIpDetailsToggle')) {
+        $option = Find-Control $optionId
+        if ($null -eq $option -or -not $option.Current.IsEnabled) { throw "Proxy option should be available in proxy mode: $optionId" }
+        $toggle = $option.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+        if ($toggle.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::Off) { throw "Unexpected default proxy option: $optionId" }
         $toggle.Toggle()
     }
     $value = $multiplier.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
@@ -118,7 +129,9 @@ try {
     if ((Get-FileHash $applicationConfigPath -Algorithm SHA256).Hash -ne $applicationConfigHash) { throw 'UI edits modified appsettings.json.' }
     Write-Output 'PASS: UI edits persisted to appsettings.user.json without modifying application configuration.'
     if ($saved.TaskName -ne 'task-after & one' -or $taskNameValue.Current.Value -ne 'task-after & one') { throw 'Live TaskName was lost during settings navigation or persistence.' }
-    if (-not $saved.ProxyMode -or -not $saved.HiddenMode) { throw 'Homepage browser modes were not saved.' }
+    if (-not $saved.ProxyMode -or -not $saved.HiddenMode -or -not $saved.ProxyRealIp -or -not $saved.ProxyIpDetails) {
+        throw 'Homepage browser modes or proxy options were not saved.'
+    }
     Write-Output 'PASS: realtime TaskName publish/persistence, settings navigation and running scheduler lock.'
     if ($CapturePreview) {
         Add-Type -AssemblyName System.Drawing
@@ -179,13 +192,13 @@ public static class AutoManWindowCapture {
     $window = [System.Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
     $restoredName = (Find-Control 'TaskNameInput').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
     if ($restoredName -ne 'task-after & one') { throw 'TaskName was not restored when reopening the desktop.' }
-    foreach ($modeId in @('ProxyModeToggle', 'HiddenModeToggle')) {
+    foreach ($modeId in @('ProxyModeToggle', 'HiddenModeToggle', 'ProxyRealIpToggle', 'ProxyIpDetailsToggle')) {
         $mode = Find-Control $modeId
         if ($null -eq $mode -or $mode.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -ne [System.Windows.Automation.ToggleState]::On) {
             throw "Homepage browser mode was not restored: $modeId"
         }
     }
-    Write-Output 'PASS: homepage proxy and hidden modes persisted across reopening.'
+    Write-Output 'PASS: homepage browser modes and proxy options persisted across reopening.'
     Write-Output 'PASS: TaskName restored from saved settings after reopening.'
     if (-not $process.CloseMainWindow()) { throw 'Idle-close request failed.' }
     if (-not $process.WaitForExit(10000)) { throw 'Closing an idle window timed out.' }

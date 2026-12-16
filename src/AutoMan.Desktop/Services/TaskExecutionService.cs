@@ -155,11 +155,13 @@ public sealed class TaskExecutionService : ITaskExecutionService
             WriteLog(logger => logger.Information(
                 "Session completed. SessionId={SessionId} ConsumerCount={ConsumerCount} DemoMode={DemoMode} " +
                 "Fetched={Fetched} Succeeded={Succeeded} Failed={Failed} Queued={Queued} Active={Active} " +
-                "UvSucceeded={UvSucceeded} UvFailed={UvFailed} UvActive={UvActive} Canceled={Canceled} Faulted={Faulted}",
+                "UvSucceeded={UvSucceeded} UvFailed={UvFailed} UvActive={UvActive} " +
+                "Reported={Reported} ReportFailed={ReportFailed} Canceled={Canceled} Faulted={Faulted}",
                 session.Id, session.Options.ConsumerCount, session.Options.DemoMode,
                 snapshot?.Fetched ?? 0, snapshot?.Succeeded ?? 0, snapshot?.Failed ?? 0,
                 snapshot?.Queued ?? 0, snapshot?.Active ?? 0,
                 snapshot?.UvSucceeded ?? 0, snapshot?.UvFailed ?? 0, snapshot?.UvActive ?? 0,
+                snapshot?.Reported ?? 0, snapshot?.ReportFailed ?? 0,
                 wasCanceled, failure is not null));
 
             lock (_gate)
@@ -208,6 +210,8 @@ public sealed class TaskExecutionService : ITaskExecutionService
     {
         DemoMode = options.DemoMode,
         ProxyMode = options.ProxyMode,
+        ProxyRealIp = options.ProxyRealIp,
+        ProxyIpDetails = options.ProxyIpDetails,
         HiddenMode = options.HiddenMode,
         TaskName = options.TaskName,
         FetchUrl = options.FetchUrl,
